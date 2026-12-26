@@ -91,9 +91,10 @@ export function manifestResponse(c: Context): Response {
     background_color: brand.backgroundColor,
     theme_color: brand.themeColor,
     icons: [
-      { src: 'icons/icon-192.png?v=2', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: 'icons/icon-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: 'icons/icon-maskable-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: 'icons/icon-192.png?v=3', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: 'icons/icon-512.png?v=3', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: 'icons/icon-192-maskable.png?v=3', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+      { src: 'icons/icon-maskable-512.png?v=3', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   }
   return c.body(JSON.stringify(manifest, null, 2), 200, {

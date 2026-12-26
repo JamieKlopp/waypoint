@@ -56,7 +56,7 @@ export const DEFAULT_BRANDING: Branding = {
   faviconUrl: null,
   cssUrl: null,
   themeColor: '#0f172a',
-  backgroundColor: '#f6f5f2',
+  backgroundColor: '#f8fafc',
   rootTokens: {},
   themes: [],
   backgroundSwatches: [],

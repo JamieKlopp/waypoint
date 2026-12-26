@@ -174,8 +174,46 @@ export function clearSessionCookie(c: Context, ctx: Ctx): void {
   deleteCookie(c, SESSION_COOKIE, { path: ctx.config.basePath })
 }
 
+const TOKEN_SHAPE = /^[A-Za-z0-9_\-.~+/=]{16,512}$/
+
+/**
+ * Session credential for a request, in priority order:
+ * 1. "Authorization: Bearer <token>" (native iOS/Android apps, where cross-origin cookies are unreliable)
+ * 2. the waypoint_session cookie (web browsers, unchanged)
+ * 3. "?access_token=<token>" on GET/HEAD requests for files, images, and the live-update stream,
+ *    which the native apps load through img tags, CSS, and EventSource and so cannot add a header to.
+ * The token is the same session token in every case, so sign-out and expiry apply to all three.
+ */
 export function sessionToken(c: Context): string | undefined {
-  return getCookie(c, SESSION_COOKIE)
+  const header = c.req.header('authorization')
+  if (header) {
+    const match = /^Bearer\s+(\S+)$/i.exec(header.trim())
+    if (match && TOKEN_SHAPE.test(match[1])) return match[1]
+    return undefined
+  }
+  const cookie = getCookie(c, SESSION_COOKIE)
+  if (cookie) return cookie
+  if (c.req.method === 'GET' || c.req.method === 'HEAD') {
+    const query = c.req.query('access_token')
+    if (query && TOKEN_SHAPE.test(query) && allowsQueryToken(c.req.path)) return query
+  }
+  return undefined
+}
+
+/** Query-string tokens are only honored where a browser loads the URL without custom headers. */
+export function allowsQueryToken(pathname: string): boolean {
+  return (
+    /\/files\//.test(pathname) ||
+    /\/api\/events$/.test(pathname) ||
+    /\/api\/boards\/[^/]+\/background$/.test(pathname) ||
+    /\/api\/members\/[^/]+\/avatar-original$/.test(pathname)
+  )
+}
+
+/** True when the client asked for the session token in the response body (native apps). */
+export function wantsTokenResponse(c: Context, body?: Record<string, unknown>): boolean {
+  const header = (c.req.header('x-waypoint-auth') ?? '').toLowerCase()
+  return header === 'bearer' || body?.tokenResponse === true
 }
 
 export interface AuthState {

@@ -24,7 +24,7 @@ describe('installable web app assets', () => {
       expect(m.short_name).toBe('Waypoint')
       expect(m.display).toBe('standalone')
       expect(m.theme_color).toBe('#0f172a')
-      expect(m.background_color).toBe('#f6f5f2')
+      expect(m.background_color).toBe('#f8fafc')
       const purposes = m.icons.map((i: { purpose: string }) => i.purpose)
       expect(purposes).toContain('any')
       expect(purposes).toContain('maskable')
@@ -71,21 +71,25 @@ describe('installable web app assets', () => {
     }
   })
 
-  it('uses rounded Windows 11 style corners on the any-purpose icons', async () => {
+  it('uses full-bleed Modern Chartroom tiles on the app icons', async () => {
     const t = makeApp({}, { publicDir })
     try {
-      for (const url of ['/icons/icon-512.png', '/icons/icon-192.png']) {
+      for (const url of ['/icons/icon-512.png', '/icons/icon-192.png', '/icons/icon-maskable-512.png', '/apple-touch-icon.png']) {
         const res = await t.app.request(url)
         const { data, info } = await sharp(Buffer.from(await res.arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
         const px = (x: number, y: number) => data.subarray((y * info.width + x) * 4, (y * info.width + x) * 4 + 4)
-        expect(px(0, 0)[3], url).toBe(0)
-        expect(px(info.width - 1, info.height - 1)[3], url).toBe(0)
-        expect([...px(Math.round(info.width * 0.25), info.height - 4)], url).toEqual([15, 23, 42, 255])
+        // Full-bleed Deep Navy squares: platforms apply their own corner masks.
+        expect(px(0, 0)[3], url).toBe(255)
+        expect(px(info.width - 1, info.height - 1)[3], url).toBe(255)
+        const edge = [...px(Math.round(info.width * 0.25), info.height - 4)]
+        // Deep Navy #0F172A background (the apple touch icon uses a very slight gradient).
+        expect(edge[3], url).toBe(255)
+        for (const [i, want] of [15, 23, 42].entries()) expect(Math.abs(edge[i] - want), url).toBeLessThanOrEqual(2)
       }
       const svg = await t.app.request('/favicon.svg')
       expect(svg.status).toBe(200)
       expect(svg.headers.get('content-type')).toBe('image/svg+xml')
-      expect(await svg.text()).toContain('rx="')
+      expect(await svg.text()).toContain('#F59E0B')
       const ico = new Uint8Array(await (await t.app.request('/favicon.ico')).arrayBuffer())
       expect(ico[4]).toBe(3)
     } finally {

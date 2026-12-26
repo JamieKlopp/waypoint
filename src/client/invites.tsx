@@ -3,6 +3,7 @@ const appName = () => getBranding().appName
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { Invite, Member, PublicInviteInfo, Role } from '../shared/types'
 import { api } from './api'
+import { shareOrigin } from './serverUrl'
 import { ago } from './format'
 import { go } from './route'
 import { useStore } from './store'
@@ -298,7 +299,7 @@ export function PeopleInvitesDialog({ onClose }: { onClose: () => void }) {
         method: 'POST',
         body: JSON.stringify({ email: email.trim(), role }),
       })
-      const fullUrl = res.url || new URL(res.path, location.origin).toString()
+      const fullUrl = res.url || new URL(res.path, shareOrigin() || location.origin).toString()
       setCreatedUrl(fullUrl)
       setCreatedEmail(res.invite.email)
       setEmail('')

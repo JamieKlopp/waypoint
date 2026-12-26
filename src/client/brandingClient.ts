@@ -1,11 +1,13 @@
 import { applyBranding, DEFAULT_BRANDING, type Branding } from '../shared/branding'
 import { THEME_PRESET_TOKENS, type ThemeTokens } from '../shared/customTheme'
-import { href } from './api'
+import { apiUrl, applyNativeAuth, fetchCredentials, isNativeApp } from './serverUrl'
 
 /** Loads instance branding before the app renders. Falls back to Waypoint defaults if it cannot be read. */
 export async function loadBrandingClient(): Promise<void> {
   try {
-    const res = await fetch(href('api/branding'), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+    const headers = new Headers({ accept: 'application/json' })
+    applyNativeAuth(headers)
+    const res = await fetch(apiUrl('api/branding'), { credentials: isNativeApp() ? fetchCredentials() : 'same-origin', headers })
     if (!res.ok) return
     const data = (await res.json()) as Partial<Branding> & {
       palette?: {

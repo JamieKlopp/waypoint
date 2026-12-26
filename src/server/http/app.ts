@@ -4,7 +4,7 @@ import { createCustomTheme, deleteCustomTheme, listCustomThemes, updateCustomThe
 import { createReadStream } from 'node:fs'
 import fsp from 'node:fs/promises'
 import { Readable } from 'node:stream'
-import { Hono } from 'hono'
+import { Hono, type MiddlewareHandler } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import type { Ctx } from '../context'
 import { jiraConfigured } from '../config'
@@ -21,8 +21,10 @@ import {
   resolveAuth,
   setSessionMember,
   verifyPassword,
+  wantsTokenResponse,
   writeSessionCookie,
 } from '../auth'
+import { corsMiddleware } from './cors'
 import { memberDto, listMembers, updateMember, updateOwnProfile, createMember, getMember } from '../services/members'
 import { AVATAR_MAX_BYTES, avatarEditInfo, clearAvatar, openAvatar, openAvatarOriginal, setAvatar } from '../services/avatars'
 import { THUMBNAIL_MAX_BYTES, clearBoardThumbnail, openBoardThumbnail, setBoardThumbnail, setBoardThumbnailUrl } from '../services/boardThumbnails'
@@ -185,6 +187,9 @@ export function createApp(ctx: Ctx) {
     return c.json({ error: 'internal', message: 'Something went wrong on the server' }, 500)
   })
 
+  // Cross-origin headers for the native apps (and WAYPOINT_CORS_ORIGINS). Runs before auth so preflights pass.
+  app.use('*', corsMiddleware(ctx.config))
+
   app.use('*', async (c, next) => {
     const rel = relativePath(c.req.path, ctx.config.basePath)
     const publicApi = rel === '/api/jira/webhook' || rel.startsWith('/api/invites/')
@@ -203,12 +208,13 @@ export function createApp(ctx: Ctx) {
     if (!c.res.headers.get('referrer-policy')) c.header('referrer-policy', 'same-origin')
   })
 
-  app.get('/healthz', (c) => c.json({ ok: true }))
+  // Public liveness check. "app" lets the native apps confirm an address is a Waypoint server.
+  app.get('/healthz', (c) => c.json({ ok: true, app: 'waypoint', version: ctx.config.version }))
 
   // Instance branding (app name, tagline, logos, theme pack). Public: the sign-in page needs it.
   app.get('/api/branding', (c) => c.json(brandingPayload(), 200, { 'cache-control': 'no-cache' }))
 
-  app.post('/login', async (c) => {
+  const login: MiddlewareHandler<AppEnv> = async (c) => {
     if (ctx.config.authMode !== 'password') throw badRequest('This server takes identity from the network sign-in')
     const ip = peerIp(c) || 'unknown'
     assertLoginAllowed(ip, ctx.config, ctx.now().getTime())
@@ -236,8 +242,15 @@ export function createApp(ctx: Ctx) {
     clearLoginFailures(ip)
     const token = openSession(ctx, { memberId: member?.id ?? null, ip, userAgent: c.req.header('user-agent') ?? null })
     writeSessionCookie(c, ctx, token)
+    // Native apps cannot rely on the cookie, so they ask for the session token with
+    // "X-Waypoint-Auth: bearer" (or "tokenResponse": true) and send it back as a Bearer token.
+    if (wantsTokenResponse(c, body)) return c.json({ ok: true, me: member ? memberDto(member) : null, token })
     return c.json({ ok: true, me: member ? memberDto(member) : null })
-  })
+  }
+
+  app.post('/login', login)
+  // Alias used by the native apps.
+  app.post('/api/auth/login', login)
 
   app.post('/logout', (c) => {
     const auth = c.get('auth')
@@ -312,6 +325,9 @@ export function createApp(ctx: Ctx) {
     clearLoginFailures(ip)
     const sessionToken = openSession(ctx, { memberId: member.id, ip, userAgent: c.req.header('user-agent') ?? null })
     writeSessionCookie(c, ctx, sessionToken)
+    if (wantsTokenResponse(c, body)) {
+      return c.json({ ok: true, me: memberDto(member), token: sessionToken }, 200, { 'cache-control': 'no-store' })
+    }
     return c.json({ ok: true, me: memberDto(member) }, 200, { 'cache-control': 'no-store' })
   })
 

@@ -1,0 +1,82 @@
+/**
+ * Waypoint — Modern Chartroom Tailwind CSS v4 Theme
+ * License: MIT
+ *
+ * Usage:
+ *   @import "tailwindcss";
+ *   @import "./tokens.css";
+ *   @import "./tailwind.theme.css";
+ */
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  /* Static Brand Swatches */
+  --color-wp-navy: #0F172A;
+  --color-wp-compass: #2563EB;
+  --color-wp-cyan: #0EA5E9;
+  --color-wp-alabaster: #F8FAFC;
+  --color-wp-amber: #F59E0B;
+
+  /* Semantic Theme-Aware Colors (driven by tokens.css) */
+  --color-bg: var(--wp-bg);
+  --color-bg-sidebar: var(--wp-bg-sidebar);
+  --color-surface: var(--wp-surface);
+  --color-surface-subtle: var(--wp-surface-subtle);
+  --color-surface-hover: var(--wp-surface-hover);
+
+  --color-border: var(--wp-border);
+  --color-border-strong: var(--wp-border-strong);
+
+  --color-ink: var(--wp-text);
+  --color-ink-muted: var(--wp-text-muted);
+  --color-ink-subtle: var(--wp-text-subtle);
+  --color-ink-inverse: var(--wp-text-inverse);
+
+  --color-primary: var(--wp-primary);
+  --color-primary-hover: var(--wp-primary-hover);
+  --color-primary-fg: var(--wp-primary-fg);
+  --color-primary-soft: var(--wp-primary-soft);
+  --color-primary-soft-fg: var(--wp-primary-soft-fg);
+
+  --color-secondary: var(--wp-secondary);
+  --color-secondary-hover: var(--wp-secondary-hover);
+  --color-secondary-fg: var(--wp-secondary-fg);
+  --color-secondary-soft: var(--wp-secondary-soft);
+  --color-secondary-soft-fg: var(--wp-secondary-soft-fg);
+
+  --color-warning: var(--wp-warning);
+  --color-warning-soft: var(--wp-warning-soft);
+  --color-warning-soft-fg: var(--wp-warning-soft-fg);
+
+  --color-success: var(--wp-success);
+  --color-success-soft: var(--wp-success-soft);
+  --color-success-soft-fg: var(--wp-success-soft-fg);
+
+  --color-danger: var(--wp-danger);
+  --color-danger-soft: var(--wp-danger-soft);
+  --color-danger-soft-fg: var(--wp-danger-soft-fg);
+
+  --color-gantt-active: var(--wp-gantt-active);
+  --color-gantt-synced: var(--wp-gantt-synced);
+  --color-gantt-milestone: var(--wp-gantt-milestone);
+  --color-gantt-neutral: var(--wp-gantt-neutral);
+  --color-gantt-today: var(--wp-gantt-today);
+
+  /* Fonts */
+  --font-display: var(--wp-font-display);
+  --font-sans: var(--wp-font-sans);
+  --font-mono: var(--wp-font-mono);
+
+  /* Radii */
+  --radius-sm: var(--wp-radius-sm);
+  --radius-md: var(--wp-radius-md);
+  --radius-lg: var(--wp-radius-lg);
+  --radius-xl: var(--wp-radius-xl);
+
+  /* Shadows */
+  --shadow-xs: var(--wp-shadow-xs);
+  --shadow-sm: var(--wp-shadow-sm);
+  --shadow-md: var(--wp-shadow-md);
+  --shadow-lg: var(--wp-shadow-lg);
+}

@@ -1,3 +1,12 @@
+import {
+  apiUrl,
+  applyNativeAuth,
+  assetUrl,
+  fetchCredentials,
+  isNativeApp,
+  setSessionToken,
+} from './serverUrl'
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -39,7 +48,7 @@ export function asset(url: string): string {
       return href(`embed/api/boards/${embedCtx.boardId}/background?token=${token}${v ? `&v=${v}` : ''}`)
     }
   }
-  return href(url)
+  return assetUrl(url, href(url))
 }
 
 function clientToken(): string {
@@ -64,12 +73,17 @@ export const clientId = clientToken()
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('x-waypoint-client', clientId)
+  applyNativeAuth(headers)
+  const native = isNativeApp()
+  if (native && (path === 'login' || path === 'api/auth/login' || /^api\/invites\/[^/]+\/accept$/.test(path))) {
+    headers.set('x-waypoint-auth', 'bearer')
+  }
   if (init.body && !(init.body instanceof FormData) && !headers.has('content-type')) {
     headers.set('content-type', 'application/json')
   }
   let res: Response
   try {
-    res = await fetch(href(path), { ...init, headers })
+    res = await fetch(apiUrl(path), { ...(native ? { credentials: fetchCredentials() } : {}), ...init, headers })
   } catch {
     throw new ApiError(0, 'offline', 'The server could not be reached')
   }
@@ -83,6 +97,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     throw new ApiError(res.status, body.error || 'error', body.message || 'The request failed')
   }
+  if (native && data && typeof data === 'object' && typeof (data as { token?: unknown }).token === 'string') {
+    await setSessionToken((data as { token: string }).token)
+  }
+  if (native && path === 'logout') await setSessionToken(null)
   return data as T
 }
 

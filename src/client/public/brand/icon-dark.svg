@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <radialGradient id="mc-bg-dark" cx="50%" cy="28%" r="75%">
+      <stop offset="0%" stop-color="#172542"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </radialGradient>
+    <linearGradient id="mc-star-dark" x1="112" y1="112" x2="400" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="mc-ring-dark" x1="96" y1="96" x2="416" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#2563EB" stop-opacity="0.18"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#mc-bg-dark)"/>
+  <circle cx="256" cy="256" r="168" stroke="url(#mc-ring-dark)" stroke-width="3"/>
+  <path d="M256 72V88M256 424V440M72 256H88M424 256H440" stroke="#0EA5E9" stroke-opacity="0.55" stroke-width="4" stroke-linecap="round"/>
+  <path d="M256 108 Q256 256 404 256 Q256 256 256 404 Q256 256 108 256 Q256 256 256 108 Z" fill="url(#mc-star-dark)"/>
+  <path d="M256 256 L404 256 Q256 256 256 404 Z" fill="#2563EB" fill-opacity="0.18"/>
+  <circle cx="256" cy="256" r="34" fill="#0F172A"/>
+  <circle cx="256" cy="256" r="18" fill="#F59E0B"/>
+</svg>

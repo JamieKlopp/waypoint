@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import type { CustomTheme } from '../shared/customTheme'
 import type { BoardSnapshot, BoardSummary, CardDetail, CardSummary, Notification, SessionInfo } from '../shared/types'
 import { api, ApiError, clientId, href } from './api'
+import { eventsUrl } from './serverUrl'
 import { checkToggleEpoch, reconcileLoadedBoard, reconcileLoadedCard } from './checkToggle'
 
 export interface Toast {
@@ -167,7 +168,7 @@ export const useStore = create<Store>((set, get) => ({
 
 function connectEvents() {
   events?.close()
-  const source = new EventSource(href('api/events'))
+  const source = new EventSource(eventsUrl())
   events = source
   if (typeof document !== 'undefined' && !(window as unknown as { __waypointVisHook?: boolean }).__waypointVisHook) {
     ;(window as unknown as { __waypointVisHook?: boolean }).__waypointVisHook = true

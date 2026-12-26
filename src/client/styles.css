@@ -15,16 +15,58 @@
   src: url("./fonts/InterVariable-Italic.woff2") format("woff2");
 }
 
-/* Waypoint default theme: a neutral slate, indigo, and warm-neutral palette.
-   A theme pack can override any of these custom properties (see ARCHITECTURE.md). */
+/* Modern Chartroom brand fonts (SIL Open Font License 1.1), self-hosted. No CDN. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/PlusJakartaSansVariable.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("./fonts/JetBrainsMonoVariable.woff2") format("woff2");
+}
+
+/* Waypoint default theme: Modern Chartroom.
+   Deep Navy #0F172A, Compass Blue #2563EB, Sky Cyan #0EA5E9, Alabaster #F8FAFC, Signal Amber #F59E0B.
+   The --wp-* tokens mirror brand/tokens/tokens.css. A theme pack can override any of these custom
+   properties, including the --wp-* ones (see ARCHITECTURE.md and docs/BRAND.md). */
 :root {
+  /* Modern Chartroom palette */
+  --wp-navy: #0f172a;
+  --wp-compass-blue: #2563eb;
+  --wp-sky-cyan: #0ea5e9;
+  --wp-alabaster: #f8fafc;
+  --wp-signal-amber: #f59e0b;
+  --wp-bg: #f8fafc;
+  --wp-bg-sidebar: #f1f5f9;
+  --wp-surface: #ffffff;
+  --wp-surface-subtle: #f8fafc;
+  --wp-surface-hover: #f1f5f9;
+  --wp-border: #e2e8f0;
+  --wp-border-strong: #cbd5e1;
+  --wp-text: #0f172a;
+  --wp-text-muted: #475569;
+  --wp-text-subtle: #64748b;
+  --wp-primary: #2563eb;
+  --wp-primary-hover: #1d4ed8;
+  --wp-secondary: #0ea5e9;
+  --wp-warning: #f59e0b;
+  --wp-success: #10b981;
+  --wp-danger: #ef4444;
+  --wp-ring: #2563eb;
+
   /* Brand palette. --brand-yellow is the accent slot (kept as a stable token name for theme packs). */
-  --brand-yellow: #4f46e5; /* indigo accent */
-  --brand-black: #0f172a; /* slate ink */
+  --brand-yellow: var(--wp-compass-blue); /* Compass Blue accent */
+  --brand-black: var(--wp-navy); /* Deep Navy ink */
   --brand-white: #ffffff;
-  --brand-neutral: #f6f5f2; /* warm neutral paper */
-  --brand-gray: #d6d9e0;
-  --brand-gray-mid: #64748b;
+  --brand-neutral: var(--wp-bg); /* Alabaster canvas */
+  --brand-gray: var(--wp-border);
+  --brand-gray-mid: var(--wp-text-subtle);
   --brand-gray-dark: #334155;
 
   --paper: var(--brand-neutral);
@@ -36,16 +78,16 @@
   --line-strong: var(--brand-gray-mid); /* control borders: 4.5:1 on white */
   --accent: var(--brand-yellow);
   --accent-deep: var(--brand-black);
-  --accent-soft: rgba(79, 70, 229, 0.18);
+  --accent-soft: rgba(37, 99, 235, 0.16);
   --on-accent: var(--brand-white);
   --danger: #a3261e;
   --warn: #6b4a00;
   --gold: var(--brand-yellow);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.1);
   --radius: 6px;
-  --display: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif;
+  --display: "Plus Jakarta Sans", "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif;
   --sans: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif;
-  --mono: ui-monospace, Menlo, "Segoe UI Mono", "Ubuntu Mono", monospace;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, "Segoe UI Mono", "Ubuntu Mono", monospace;
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
@@ -2640,7 +2682,7 @@ body:has(.app[data-theme="custom"]), body:has(.embed-page[data-theme="custom"]),
   box-shadow: none;
 }
 .list-color-btn:hover { border-color: var(--brand-black, #000000); }
-.list-color-btn:focus-visible, .list-color-swatch:focus-visible { outline: 2px solid var(--brand-yellow, #4f46e5); outline-offset: 2px; }
+.list-color-btn:focus-visible, .list-color-swatch:focus-visible { outline: 2px solid var(--brand-yellow, #2563eb); outline-offset: 2px; }
 .list-color-tray {
   position: absolute;
   top: calc(100% + 6px);
@@ -2949,8 +2991,8 @@ select:focus {
 :is(.app[data-theme="custom"], .board-page[data-theme="custom"], .viewer-popout[data-theme="custom"], .doc-page[data-theme="custom"]) input:focus:where(:not([type]), [type="text"], [type="search"], [type="email"], [type="password"], [type="url"], [type="number"], [type="tel"], [type="date"], [type="datetime-local"], [type="time"]),
 :is(.app[data-theme="custom"], .board-page[data-theme="custom"], .viewer-popout[data-theme="custom"], .doc-page[data-theme="custom"]) textarea:focus,
 :is(.app[data-theme="custom"], .board-page[data-theme="custom"], .viewer-popout[data-theme="custom"], .doc-page[data-theme="custom"]) select:focus { --input-focus: var(--th-accent); }
-.topbar input:focus { --input-focus: var(--brand-yellow, #4f46e5); }
-:is(.app[data-theme="custom"], .board-page[data-theme="custom"]) .topbar input:focus { --input-focus: var(--th-topbar-accent, var(--brand-yellow, #4f46e5)); }
+.topbar input:focus { --input-focus: var(--brand-yellow, #2563eb); }
+:is(.app[data-theme="custom"], .board-page[data-theme="custom"]) .topbar input:focus { --input-focus: var(--th-topbar-accent, var(--brand-yellow, #2563eb)); }
 @media (forced-colors: active) {
   input:focus, textarea:focus, select:focus { outline: 2px solid Highlight; outline-offset: -2px; }
 }
@@ -2961,9 +3003,9 @@ select:focus {
 :is(.app, .board-page, .embed-page)[data-theme="custom"][data-theme-kind="thumbnail"] .topbar .top-search input:focus,
 :is(.app[data-theme="custom"], .board-page[data-theme="custom"]) .topbar .top-search input:focus { border-color: var(--input-focus); }
 /* Keep the top bar search focus color on the top bar's own accent, above the theme input rules. */
-:is(.app, .board-page, .embed-page) .topbar .top-search input:focus { --input-focus: var(--brand-yellow, #4f46e5); border-color: var(--input-focus); }
-:is(.app[data-theme="custom"], .board-page[data-theme="custom"], .embed-page[data-theme="custom"]) .topbar .top-search input:focus { --input-focus: var(--th-topbar-accent, var(--brand-yellow, #4f46e5)); }
-:is(.app, .board-page, .embed-page)[data-theme="custom"][data-theme-kind="thumbnail"] .topbar .top-search input:focus { --input-focus: var(--brand-yellow, #4f46e5); }
+:is(.app, .board-page, .embed-page) .topbar .top-search input:focus { --input-focus: var(--brand-yellow, #2563eb); border-color: var(--input-focus); }
+:is(.app[data-theme="custom"], .board-page[data-theme="custom"], .embed-page[data-theme="custom"]) .topbar .top-search input:focus { --input-focus: var(--th-topbar-accent, var(--brand-yellow, #2563eb)); }
+:is(.app, .board-page, .embed-page)[data-theme="custom"][data-theme-kind="thumbnail"] .topbar .top-search input:focus { --input-focus: var(--brand-yellow, #2563eb); }
 
 /* ---- Profile hover card on member avatars (not on the People page) ---- */
 .avatar-hover-card {
@@ -2991,7 +3033,7 @@ select:focus {
 .avatar-hover-text { min-width: 0; display: grid; gap: 2px; }
 .avatar-hover-name { font-weight: 700; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
 .avatar-hover-tag { font-size: 13px; line-height: 1.25; color: var(--ink-soft, #393939); overflow-wrap: anywhere; }
-.avatar[tabindex="0"]:focus-visible { outline: 3px solid var(--brand-yellow, #4f46e5); outline-offset: 2px; }
+.avatar[tabindex="0"]:focus-visible { outline: 3px solid var(--brand-yellow, #2563eb); outline-offset: 2px; }
 /* Card modal: one-click Move list buttons */
 .move-list-buttons { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; padding: 2px; }
 .move-list-btn {
@@ -3001,14 +3043,14 @@ select:focus {
   background: var(--card, #ffffff); color: var(--ink, #000000);
 }
 .move-list-btn:hover:not(:disabled) { background: rgba(127, 127, 127, 0.14); border-color: var(--ink, #000000); }
-.move-list-btn:focus-visible { outline: 2px solid var(--th-accent, var(--brand-yellow, #4f46e5)); outline-offset: 1px; }
+.move-list-btn:focus-visible { outline: 2px solid var(--th-accent, var(--brand-yellow, #2563eb)); outline-offset: 1px; }
 .move-list-btn:disabled:not(.is-current) { opacity: 0.6; cursor: default; }
 .move-list-btn.is-current,
 .move-list-btn.is-current:disabled {
   cursor: default; opacity: 1; font-weight: 700;
   border: 2px solid var(--th-accent, var(--brand-black, #000000));
   padding: 5px 9px;
-  background: color-mix(in srgb, var(--th-accent, var(--brand-yellow, #4f46e5)) 18%, var(--card, #ffffff));
+  background: color-mix(in srgb, var(--th-accent, var(--brand-yellow, #2563eb)) 18%, var(--card, #ffffff));
   color: var(--ink, #000000);
 }
 .move-list-dot { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.25); box-sizing: border-box; }
@@ -3048,7 +3090,7 @@ select:focus {
   background: var(--card, #ffffff);
   color: var(--ink, #000000);
   border: 1px solid var(--line-strong, #75767a);
-  border-left: 4px solid var(--th-accent, var(--brand-yellow, #4f46e5));
+  border-left: 4px solid var(--th-accent, var(--brand-yellow, #2563eb));
   border-radius: 10px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.12);
   animation: notif-bubble-in 180ms ease-out;
@@ -3067,7 +3109,7 @@ select:focus {
   font: inherit;
 }
 .notif-bubble-main:hover { background: rgba(127, 127, 127, 0.10); }
-.notif-bubble-main:focus-visible { outline: 2px solid var(--th-accent, var(--brand-yellow, #4f46e5)); outline-offset: -2px; }
+.notif-bubble-main:focus-visible { outline: 2px solid var(--th-accent, var(--brand-yellow, #2563eb)); outline-offset: -2px; }
 .notif-bubble-main .avatar { flex: 0 0 auto; }
 .notif-bubble-icon {
   flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%;
@@ -3083,7 +3125,7 @@ select:focus {
   font-size: 20px; line-height: 1; cursor: pointer; border-radius: 0 10px 10px 0;
 }
 .notif-bubble-close:hover { background: rgba(127, 127, 127, 0.16); color: var(--ink, #000000); }
-.notif-bubble-close:focus-visible { outline: 2px solid var(--th-accent, var(--brand-yellow, #4f46e5)); outline-offset: -2px; }
+.notif-bubble-close:focus-visible { outline: 2px solid var(--th-accent, var(--brand-yellow, #2563eb)); outline-offset: -2px; }
 @media (max-width: 480px) {
   .notif-bubbles { right: 8px !important; width: calc(100vw - 16px); }
 }
@@ -4688,3 +4730,70 @@ body.col-resizing * {
 }
 .assignee-pop-empty { padding: 6px 8px; color: var(--ink-soft); }
 .gcol-owner .assignee-cell-btn { padding: 0 2px; }
+
+/* ---- Mobile and native-app ergonomics ---- */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+.topbar {
+  padding-top: calc(9.06px + var(--safe-top));
+  padding-left: calc(24px + var(--safe-left));
+  padding-right: calc(24px + var(--safe-right));
+}
+.gate {
+  padding-top: calc(24px + var(--safe-top));
+  padding-bottom: calc(24px + var(--safe-bottom));
+  padding-left: calc(24px + var(--safe-left));
+  padding-right: calc(24px + var(--safe-right));
+}
+.main {
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+/* Sheets, dialogs, and floating panels stay clear of notches, the Dynamic Island, and gesture bars. */
+.dialog, .modal, .sheet, .card-modal, .viewer, .toast, .notif-panel, .menu-pop {
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px);
+}
+.toast { bottom: calc(16px + var(--safe-bottom)); }
+html.native-app {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+html.native-app body { overscroll-behavior-y: none; }
+html.native-app input, html.native-app textarea, html.native-app select { font-size: max(16px, 1em); }
+
+/* Connect to Waypoint Server (native apps) */
+.server-connect h1 { font-family: var(--display); font-size: 20px; margin: 0 0 6px; }
+.server-connect .server-connect-cancel { margin-top: 8px; }
+.server-switch { margin: 12px 0 0; font-size: 13px; color: var(--ink-soft); text-align: center; }
+.server-switch .link-button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--brand-yellow);
+  text-decoration: underline;
+  font: inherit;
+}
+.backdrop, .modal-backdrop {
+  padding-top: calc(16px + var(--safe-top));
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+.sheet {
+  top: calc(12px + var(--safe-top));
+  bottom: calc(12px + var(--safe-bottom));
+}
+@media (max-width: 640px) {
+  .sheet {
+    top: var(--safe-top);
+    bottom: 0;
+    right: 0;
+    left: 0;
+    width: 100vw;
+    border-radius: 10px 10px 0 0;
+    padding-bottom: var(--safe-bottom);
+  }
+}

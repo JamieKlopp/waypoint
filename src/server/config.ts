@@ -13,6 +13,8 @@ export interface Config {
   passwordHash: string | null
   password: string | null
   sessionDays: number
+  /** Extra browser origins allowed to call the API cross-origin (the native app origins are always allowed). */
+  corsOrigins: string[]
   cookieSecure: 'auto' | boolean
   trustProxy: boolean
   maxUploadMb: number
@@ -105,6 +107,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     passwordHash: env.WAYPOINT_PASSWORD_HASH?.trim() || null,
     password: env.WAYPOINT_PASSWORD || null,
     sessionDays: num(env.WAYPOINT_SESSION_DAYS, 30),
+    corsOrigins: list(env.WAYPOINT_CORS_ORIGINS).map((o) => o.replace(/\/+$/, '')),
     cookieSecure: cookieSecureRaw === 'auto' ? 'auto' : bool(cookieSecureRaw, false),
     trustProxy: bool(env.WAYPOINT_TRUST_PROXY, false),
     maxUploadMb: num(env.WAYPOINT_MAX_UPLOAD_MB, 50),

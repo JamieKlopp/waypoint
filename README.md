@@ -89,6 +89,10 @@ These internal endpoints accept only direct loopback requests.
 - Published container images
 - More import options
 
+## Mobile apps
+
+Native iOS and Android apps are built with Capacitor. They bundle the web client and connect to any self-hosted Waypoint server. See [docs/MOBILE.md](docs/MOBILE.md). The default look is the Modern Chartroom brand; see [docs/BRAND.md](docs/BRAND.md).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).

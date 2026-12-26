@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { getBranding } from '../shared/branding'
-import { href } from './api'
+import { asset } from './api'
 
 /**
  * Instance logo. By default Waypoint shows a simple pin mark plus the app name as text.
@@ -22,18 +22,18 @@ export function WaypointLogotype({
   if (image) {
     return (
       <span className={cls + ' wp-has-image'} role="img" aria-label={brand.appName}>
-        <img src={href(image)} alt="" draggable={false} />
+        <img src={asset(image)} alt="" draggable={false} />
       </span>
     )
   }
   return (
     <span className={cls} role="img" aria-label={brand.appName} style={{ '--wp-name': JSON.stringify(brand.appName) } as CSSProperties}>
+      {/* Modern Chartroom waypoint star. Colors follow the brand tokens so a theme pack can restyle it. */}
       <svg className="wp-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-        <path
-          d="M24 3c-8.3 0-15 6.6-15 14.8C9 28.6 24 45 24 45s15-16.4 15-27.2C39 9.6 32.3 3 24 3z"
-          fill="var(--brand-yellow)"
-        />
-        <circle cx="24" cy="18" r="6" fill="var(--brand-black)" />
+        <rect x="1" y="1" width="46" height="46" rx="11" fill="var(--wp-mark-tile, #1e293b)" stroke="var(--wp-mark-tile-line, #334155)" strokeWidth="1" />
+        <path d="M24 7.5 Q24.7 23.3 40.5 24 Q24.7 24.7 24 40.5 Q23.3 24.7 7.5 24 Q23.3 23.3 24 7.5 Z" fill="var(--wp-mark-star, #f8fafc)" />
+        <circle cx="24" cy="24" r="5.6" fill="var(--wp-mark-tile, #1e293b)" />
+        <circle cx="24" cy="24" r="3.1" fill="var(--wp-signal-amber, #f59e0b)" />
       </svg>
       <span className="wp-word" aria-hidden="true">
         {brand.appName}

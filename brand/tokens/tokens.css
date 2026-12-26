@@ -1,0 +1,155 @@
+/**
+ * Waypoint — Modern Chartroom Design Tokens
+ * License: MIT
+ * Light (:root) and Dark (.dark, [data-theme="dark"]) CSS custom properties.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Brand Palette */
+  --wp-navy: #0F172A;
+  --wp-compass-blue: #2563EB;
+  --wp-sky-cyan: #0EA5E9;
+  --wp-alabaster: #F8FAFC;
+  --wp-signal-amber: #F59E0B;
+
+  /* Surfaces */
+  --wp-bg: #F8FAFC;
+  --wp-bg-sidebar: #F1F5F9;
+  --wp-surface: #FFFFFF;
+  --wp-surface-subtle: #F8FAFC;
+  --wp-surface-hover: #F1F5F9;
+
+  /* Borders */
+  --wp-border: #E2E8F0;
+  --wp-border-strong: #CBD5E1;
+
+  /* Text / Ink */
+  --wp-text: #0F172A;
+  --wp-text-muted: #475569;
+  --wp-text-subtle: #64748B;
+  --wp-text-inverse: #F8FAFC;
+
+  /* Primary Action (Compass Blue) */
+  --wp-primary: #2563EB;
+  --wp-primary-hover: #1D4ED8;
+  --wp-primary-fg: #FFFFFF;
+  --wp-primary-soft: #EFF6FF;
+  --wp-primary-soft-fg: #1D4ED8;
+
+  /* Secondary / Timeline / AI Accent (Sky Cyan) */
+  --wp-secondary: #0EA5E9;
+  --wp-secondary-hover: #0284C7;
+  --wp-secondary-fg: #FFFFFF;
+  --wp-secondary-soft: #F0F9FF;
+  --wp-secondary-soft-fg: #0369A1;
+
+  /* Milestone / Warning / Active Waypoint (Signal Amber) */
+  --wp-warning: #F59E0B;
+  --wp-warning-soft: #FFFBEB;
+  --wp-warning-soft-fg: #B45309;
+
+  /* Semantic Status */
+  --wp-success: #10B981;
+  --wp-success-soft: #ECFDF5;
+  --wp-success-soft-fg: #047857;
+  --wp-danger: #EF4444;
+  --wp-danger-soft: #FEF2F2;
+  --wp-danger-soft-fg: #B91C1C;
+
+  /* Gantt & Timeline Tracks */
+  --wp-gantt-active: #2563EB;
+  --wp-gantt-synced: #0EA5E9;
+  --wp-gantt-milestone: #F59E0B;
+  --wp-gantt-neutral: #0F172A;
+  --wp-gantt-today: #F59E0B;
+  --wp-gantt-track-bg: #F1F5F9;
+
+  /* Focus Ring */
+  --wp-ring: #2563EB;
+
+  /* Typography */
+  --wp-font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --wp-font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --wp-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --wp-radius-sm: 6px;
+  --wp-radius-md: 8px;
+  --wp-radius-lg: 12px;
+  --wp-radius-xl: 16px;
+  --wp-radius-pill: 9999px;
+
+  /* Shadows */
+  --wp-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --wp-shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+  --wp-shadow-md: 0 8px 20px rgba(15, 23, 42, 0.08);
+  --wp-shadow-lg: 0 16px 36px rgba(15, 23, 42, 0.12);
+}
+
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --wp-bg: #0F172A;
+  --wp-bg-sidebar: #0B1120;
+  --wp-surface: #131E35;
+  --wp-surface-subtle: #1E293B;
+  --wp-surface-hover: #243249;
+
+  /* Borders */
+  --wp-border: #263449;
+  --wp-border-strong: #334155;
+
+  /* Text / Ink */
+  --wp-text: #F8FAFC;
+  --wp-text-muted: #CBD5E1;
+  --wp-text-subtle: #94A3B8;
+  --wp-text-inverse: #0F172A;
+
+  /* Primary Action (Dark-Calibrated Compass Blue) */
+  --wp-primary: #3B82F6;
+  --wp-primary-hover: #60A5FA;
+  --wp-primary-fg: #FFFFFF;
+  --wp-primary-soft: rgba(59, 130, 246, 0.20);
+  --wp-primary-soft-fg: #93C5FD;
+
+  /* Secondary / Timeline / AI Accent (Dark-Calibrated Sky Cyan) */
+  --wp-secondary: #38BDF8;
+  --wp-secondary-hover: #7DD3FC;
+  --wp-secondary-fg: #0F172A;
+  --wp-secondary-soft: rgba(56, 189, 248, 0.18);
+  --wp-secondary-soft-fg: #7DD3FC;
+
+  /* Milestone / Warning (Dark-Calibrated Signal Amber) */
+  --wp-warning: #FBBF24;
+  --wp-warning-soft: rgba(251, 191, 36, 0.18);
+  --wp-warning-soft-fg: #FDE68A;
+
+  /* Semantic Status */
+  --wp-success: #34D399;
+  --wp-success-soft: rgba(52, 211, 153, 0.18);
+  --wp-success-soft-fg: #6EE7B7;
+  --wp-danger: #F87171;
+  --wp-danger-soft: rgba(248, 113, 113, 0.18);
+  --wp-danger-soft-fg: #FCA5A5;
+
+  /* Gantt & Timeline Tracks */
+  --wp-gantt-active: #3B82F6;
+  --wp-gantt-synced: #38BDF8;
+  --wp-gantt-milestone: #FBBF24;
+  --wp-gantt-neutral: #64748B;
+  --wp-gantt-today: #FBBF24;
+  --wp-gantt-track-bg: #1E293B;
+
+  /* Focus Ring */
+  --wp-ring: #60A5FA;
+
+  /* Shadows */
+  --wp-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --wp-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --wp-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --wp-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+}

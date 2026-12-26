@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, href } from './api'
+import { shareOrigin } from './serverUrl'
 import { messageOf } from './ui'
 
 interface EmbedInfo {
@@ -23,7 +24,7 @@ export function MiroEmbedSection({ boardId, canAdmin }: { boardId: string; canAd
   }, [boardId, canAdmin])
   if (!canAdmin) return null
 
-  const url = info?.path ? `${location.origin}${href(info.path)}` : ''
+  const url = info?.path ? `${shareOrigin() || location.origin}${href(info.path)}` : ''
   const snippet = url ? `<iframe src="${url}" width="1200" height="750" frameborder="0" allowfullscreen></iframe>` : ''
 
   async function run(method: 'POST' | 'DELETE', suffix = '') {

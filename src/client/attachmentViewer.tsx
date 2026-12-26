@@ -2,6 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Attachment } from '../shared/types'
 import { asset, href } from './api'
+import { applyNativeAuth, fetchCredentials, isNativeApp } from './serverUrl'
+
+/** On the web, same-origin cookies. In the native apps, the Bearer session token. */
+export function nativeFetchInit(): RequestInit {
+  if (!isNativeApp()) return { credentials: 'same-origin' }
+  const headers = new Headers()
+  applyNativeAuth(headers)
+  return { credentials: fetchCredentials(), headers }
+}
 import { renderMarkdown } from './markdown'
 import { messageOf } from './ui'
 
@@ -78,7 +87,7 @@ function downloadHref(file: Attachment): string {
 
 /** Server-rendered PDF copy of an office document (.docx, .xlsx, .pptx and similar). */
 export function officePreviewHref(file: Attachment): string {
-  return href('files/' + encodeURIComponent(file.id) + '/preview.pdf')
+  return asset('files/' + encodeURIComponent(file.id) + '/preview.pdf')
 }
 
 /** The dedicated full-page document viewer. Links keep their own address. */
@@ -144,7 +153,7 @@ function TextPreview({ file }: { file: Attachment }) {
     let gone = false
     setText(null)
     setError('')
-    fetch(inlineHref(file), { credentials: 'same-origin' })
+    fetch(inlineHref(file), nativeFetchInit())
       .then(async (res) => {
         if (!res.ok) throw new Error('Could not load this file')
         const body = await res.text()
@@ -200,7 +209,7 @@ function OfficePreview({ file }: { file: Attachment }) {
     let gone = false
     setState('loading')
     setMessage('')
-    fetch(src, { credentials: 'same-origin' })
+    fetch(src, nativeFetchInit())
       .then(async (res) => {
         if (gone) return
         if (res.ok && (res.headers.get('content-type') || '').includes('application/pdf')) {

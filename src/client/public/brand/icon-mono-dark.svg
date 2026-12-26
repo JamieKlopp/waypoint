@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <mask id="mc-mono-cut-d">
+      <rect width="512" height="512" fill="#FFFFFF"/>
+      <circle cx="256" cy="256" r="40" fill="#000000"/>
+    </mask>
+  </defs>
+  <path d="M256 64 Q256 256 448 256 Q256 256 256 448 Q256 256 64 256 Q256 256 256 64 Z" fill="#0F172A" mask="url(#mc-mono-cut-d)"/>
+  <circle cx="256" cy="256" r="22" fill="#0F172A"/>
+</svg>

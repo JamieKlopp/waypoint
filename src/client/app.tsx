@@ -25,27 +25,53 @@ import { FeedbackDialog } from './feedback'
 import { AttachmentPage } from './attachmentPage'
 import { BellIcon, NotificationBubbles } from './notificationBubbleView'
 import { NOTIFICATIONS_OPEN_EVENT, badgeText } from './notificationBubbles'
+import { ServerConnectScreen, ServerSwitchLink, forgetServer, useServerUrl } from './serverConnect'
+import { isNativeApp } from './serverUrl'
 
 export function App() {
   const route = useRoute()
   const status = useStore((s) => s.status)
   const error = useStore((s) => s.error)
   const loadSession = useStore((s) => s.loadSession)
+  const serverUrl = useServerUrl()
+  const [switchingServer, setSwitchingServer] = useState(false)
   useEffect(() => {
     if (route.name === 'invite') return
+    if (isNativeApp() && !serverUrl) return
     void loadSession()
     const onLost = () => void loadSession()
     window.addEventListener('waypoint-unauthorized', onLost)
     return () => window.removeEventListener('waypoint-unauthorized', onLost)
-  }, [loadSession, route.name])
+  }, [loadSession, route.name, serverUrl])
 
+  if (isNativeApp() && (!serverUrl || switchingServer)) {
+    return (
+      <ServerConnectScreen
+        onConnected={() => {
+          setSwitchingServer(false)
+          void loadSession()
+        }}
+        onCancel={serverUrl ? () => setSwitchingServer(false) : undefined}
+      />
+    )
+  }
   if (route.name === 'invite') return <InviteAcceptPage token={route.token} />
   if (route.name === 'attachment' && status === 'ready') return <AttachmentPage attachmentId={route.attachmentId} />
   if (status === 'loading') return <Splash label={"Opening " + appName()} />
-  if (status === 'error') return <Gate title={appName() + " is not reachable"} body={error} />
-  if (status === 'signed-out') return <Login />
+  if (status === 'error') {
+    return (
+      <Gate title={appName() + " is not reachable"} body={error}>
+        {isNativeApp() && (
+          <button className="ghost" type="button" onClick={() => setSwitchingServer(true)}>
+            Switch server
+          </button>
+        )}
+      </Gate>
+    )
+  }
+  if (status === 'signed-out') return <Login onSwitchServer={() => setSwitchingServer(true)} />
   if (status === 'identity') return <Rebind />
-  return <Shell />
+  return <Shell onSwitchServer={() => setSwitchingServer(true)} />
 }
 
 function Splash({ label }: { label: string }) {
@@ -60,13 +86,14 @@ function Splash({ label }: { label: string }) {
   )
 }
 
-function Gate({ title, body }: { title: string; body: string }) {
+function Gate({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
   return (
     <div className="gate">
       <WaypointLogotype variant="stacked" tone="light" className="gate-logotype" />
       <div className="gate-card">
         <h1>{title}</h1>
         <p>{body}</p>
+        {children}
       </div>
     </div>
   )
@@ -116,7 +143,7 @@ function Rebind() {
   return <Splash label="Signing you in" />
 }
 
-function Login() {
+function Login({ onSwitchServer }: { onSwitchServer: () => void }) {
   const [user, setUser] = useState(rememberedUser)
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -164,6 +191,7 @@ function Login() {
         <button className="primary" type="submit" disabled={busy || !password}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        <ServerSwitchLink onSwitch={onSwitchServer} />
       </form>
     </div>
   )
@@ -228,7 +256,7 @@ function Identity() {
   )
 }
 
-function Shell() {
+function Shell({ onSwitchServer }: { onSwitchServer: () => void }) {
   const route = useRoute()
   const session = useStore((s) => s.session)
   const snapshot = useStore((s) => s.snapshot)
@@ -361,6 +389,18 @@ function Shell() {
                   }}
                 >
                   Sign out
+                </MenuItem>
+              )}
+              {isNativeApp() && (
+                <MenuItem
+                  onClick={() => {
+                    void api('logout', { method: 'POST' })
+                      .catch(() => undefined)
+                      .then(() => forgetServer())
+                      .then(() => onSwitchServer())
+                  }}
+                >
+                  Switch server
                 </MenuItem>
               )}
             </Menu>

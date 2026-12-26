@@ -4,6 +4,7 @@ import { App } from './app'
 import { EmbedApp, embedRouteMatch } from './embed'
 import { AvatarHoverLayer } from './avatarHover'
 import { loadBrandingClient } from './brandingClient'
+import { prepareNativeShell } from './nativeShell'
 import './styles.css'
 
 const root = document.getElementById('root')
@@ -11,11 +12,15 @@ if (!root) throw new Error('Missing root')
 const embedBoardId = embedRouteMatch(location.pathname)
 const embedToken = new URLSearchParams(location.search).get('token') ?? ''
 
-void loadBrandingClient().finally(() => {
-  createRoot(root).render(
-    <StrictMode>
-      {embedBoardId ? <EmbedApp boardId={embedBoardId} token={embedToken} /> : <App />}
-      <AvatarHoverLayer />
-    </StrictMode>,
-  )
-})
+// In the native apps the saved server address must be known before any request goes out.
+void prepareNativeShell()
+  .catch(() => undefined)
+  .then(() => loadBrandingClient())
+  .finally(() => {
+    createRoot(root).render(
+      <StrictMode>
+        {embedBoardId ? <EmbedApp boardId={embedBoardId} token={embedToken} /> : <App />}
+        <AvatarHoverLayer />
+      </StrictMode>,
+    )
+  })
