@@ -1,6 +1,6 @@
 /**
  * Waypoint — Modern Chartroom Tailwind CSS v3 Preset
- * License: MIT
+ * License: AGPL-3.0-only (Commercial License available; see COMMERCIAL-LICENSE.md)
  *
  * Usage in tailwind.config.js:
  *   module.exports = {

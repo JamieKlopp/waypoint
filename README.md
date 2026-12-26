@@ -18,7 +18,7 @@ Waypoint is a self-hosted project board. It combines Kanban boards with Timeline
 ## Quick start with Docker Compose
 
 ```bash
-git clone https://github.com/YOUR-ORG/waypoint.git
+git clone https://github.com/JamieKlopp/waypoint.git
 cd waypoint
 WAYPOINT_PASSWORD='choose-a-long-password' docker compose up --build
 ```
@@ -85,7 +85,6 @@ These internal endpoints accept only direct loopback requests.
 
 ## Roadmap
 
-- iPhone and Android apps that connect to any self-hosted Waypoint server
 - Published container images
 - More import options
 
@@ -99,4 +98,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Conduct](CODE
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The bundled Inter font is licensed under the SIL Open Font License 1.1.
+Copyright (c) 2026 Jamie Klopp.
+
+Waypoint is dual-licensed:
+
+- **Open source:** [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`).
+- **Commercial License:** available from Jamie Klopp for organizations that want to use, modify, or host Waypoint without the AGPLv3 copyleft obligations. See [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+
+The bundled fonts Plus Jakarta Sans, Inter, and JetBrains Mono are licensed separately under the SIL Open Font License 1.1.

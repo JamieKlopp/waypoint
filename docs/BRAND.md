@@ -1,6 +1,6 @@
 # Waypoint — Modern Chartroom Brand Kit
 
-Production-ready, MIT-clean brand identity assets and design tokens for **Waypoint** (self-hosted Kanban, Timeline/Gantt, and AI project builder).
+Production-ready, original brand identity assets and design tokens for **Waypoint** (self-hosted Kanban, Timeline/Gantt, and AI project builder).
 
 Every vector mark is 100% original geometric SVG artwork, and every font is open-source under the SIL Open Font License 1.1.
 
@@ -127,7 +127,7 @@ npx @capacitor/assets generate --iconBackgroundColor '#0F172A' --iconBackgroundC
 
 ## License
 
-All Waypoint brand marks, icons, and design token files in this kit are released under the **MIT License**. Fonts (`Plus Jakarta Sans`, `Inter`, `JetBrains Mono`) are open-source under the **SIL Open Font License 1.1**.
+All Waypoint brand marks, icons, and design token files in this kit are part of Waypoint and are licensed under the **GNU AGPLv3** (`AGPL-3.0-only`), with a **Commercial License** available from Jamie Klopp (Copyright (c) 2026 Jamie Klopp). See [LICENSE](../LICENSE) and [COMMERCIAL-LICENSE.md](../COMMERCIAL-LICENSE.md). Fonts (`Plus Jakarta Sans`, `Inter`, `JetBrains Mono`) are open-source under the **SIL Open Font License 1.1**.
 
 ## Where the kit lives in this repository
 
