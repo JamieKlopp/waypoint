@@ -1,0 +1,31 @@
+{
+  "appName": "Example Team Boards",
+  "tagline": "A sample theme pack for a private Waypoint install.",
+  "defaultThemeName": "Example Default",
+  "logo": "logo.svg",
+  "logoStacked": "logo.svg",
+  "css": "theme.css",
+  "themeColor": "#1f2937",
+  "backgroundColor": "#f3f4f6",
+  "rootTokens": {
+    "--brand-yellow": "#0f766e",
+    "--on-accent": "#ffffff"
+  },
+  "boardColors": {
+    "teal": { "name": "Teal", "hex": "#0f766e" }
+  },
+  "themes": [
+    {
+      "key": "brand",
+      "name": "Example Brand",
+      "mood": "Brand",
+      "canvas": "#d1fae5",
+      "preview": { "bg": "#d1fae5", "list": "#ecfdf5", "card": "#ffffff", "accent": "#0f766e" }
+    }
+  ],
+  "backgroundSwatches": [
+    { "name": "Mint", "hex": "#d1fae5" },
+    { "name": "Slate", "hex": "#334155" }
+  ],
+  "backgroundSwatchesLabel": "Brand backgrounds"
+}

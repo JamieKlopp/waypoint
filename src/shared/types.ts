@@ -1,0 +1,482 @@
+import type { CustomTheme, ThemeTokens } from './customTheme'
+export type Role = 'admin' | 'member' | 'observer'
+export type MemberStatus = 'active' | 'suspended'
+import type { BoardTheme } from './palette'
+
+export type Visibility = 'private' | 'workspace'
+export type AuthMode = 'password' | 'header'
+export type StageKey =
+  | 'assumptions'
+  | 'collateral'
+  | 'waiting'
+  | 'todo'
+  | 'wip'
+  | 'review'
+  | 'done'
+  | 'sidelined'
+
+export interface Member {
+  id: string
+  username: string
+  displayName: string
+  initials: string
+  color: string
+  role: Role
+  email: string | null
+  deactivated: boolean
+  status: MemberStatus
+  hasPassword?: boolean
+  /** Relative URL of the uploaded profile picture, or null for the initials badge. */
+  avatarUrl?: string | null
+}
+
+export type InviteStatus = 'pending' | 'accepted' | 'revoked' | 'expired'
+
+export interface Invite {
+  id: string
+  email: string
+  role: Role
+  status: InviteStatus
+  invitedBy: string | null
+  invitedByName: string | null
+  createdAt: string
+  expiresAt: string
+  acceptedAt: string | null
+  revokedAt: string | null
+}
+
+export interface PublicInviteInfo {
+  email: string
+  role: Role
+  invitedByName: string | null
+  expiresAt: string
+  suggestedName: string
+}
+
+export type FeedbackKind = 'bug' | 'feature'
+export type FeedbackStatus = 'open' | 'reviewed' | 'done' | 'declined'
+
+export interface FeedbackItem {
+  id: string
+  memberId: string
+  kind: FeedbackKind
+  title: string
+  details: string
+  pagePath: string | null
+  boardId: string | null
+  boardTitle: string | null
+  status: FeedbackStatus
+  adminNote: string | null
+  createdAt: string
+  updatedAt: string
+  submitterName: string
+  submitterEmail: string | null
+  submitterUsername: string
+}
+
+export interface Workspace {
+  id: string
+  name: string
+}
+
+export interface SessionInfo {
+  authMode: AuthMode
+  me: Member | null
+  workspace: Workspace
+  members: Member[]
+  allowSelfSignup: boolean
+  maxUploadMb: number
+  version: string
+  unreadNotifications: number
+  /** True when the server has Jira credentials. The browser never receives those secrets. */
+  jira: boolean
+}
+
+export interface ListStat {
+  id: string
+  title: string
+  stage: StageKey | null
+  count: number
+}
+
+export interface BoardStats {
+  lists: ListStat[]
+  open: number
+  dueSoon: number
+  overdue: number
+  complete: number
+}
+
+export interface BoardSummary {
+  id: string
+  title: string
+  description: string
+  visibility: Visibility
+  color: string
+  isTemplate: boolean
+  starred: boolean
+  archivedAt: string | null
+  miroUrl: string | null
+  memberIds: string[]
+  myRole: Role | null
+  canEdit: boolean
+  canAdmin: boolean
+  createdAt: string
+  activityAt: string
+  stats: BoardStats
+  coverUrl: string | null
+  /** Photo thumbnail chosen in Board settings for the Home page tile (null when none is set). */
+  thumbnailUrl?: string | null
+  background: BoardBackground
+  /** Board theme: 'default' (the default look), an instance theme key from a theme pack, a curated theme such as 'midnight', or a saved custom theme 'custom:<id>', or 'thumbnail' (colors drawn from the board thumbnail), or 'background' (colors drawn from the board background image). */
+  theme: BoardTheme
+  /** Palette drawn from the board's uploaded or pasted thumbnail, when it has a local one (for 'Match thumbnail'). */
+  thumbnailThemeTokens?: ThemeTokens | null
+  /** Palette drawn from the board's background image, when it has one (for 'Match background' and the designer). */
+  backgroundThemeTokens?: ThemeTokens | null
+}
+
+export interface BoardBackground {
+  color: string | null
+  imageUrl: string | null
+  fit: 'cover' | 'contain'
+}
+
+export interface BoardMember {
+  memberId: string
+  role: Role
+}
+
+export interface List {
+  id: string
+  boardId: string
+  title: string
+  archivedAt: string | null
+  stage: StageKey | null
+  color: string | null
+  collapsed: boolean
+}
+
+export interface Label {
+  id: string
+  boardId: string
+  name: string
+  color: string
+}
+
+export interface CoverImage {
+  attachmentId: string
+  url: string
+  width: number | null
+  height: number | null
+}
+
+export interface CardCounts {
+  comments: number
+  attachments: number
+  checkItems: number
+  checkItemsChecked: number
+}
+
+export interface CardSummary {
+  id: string
+  boardId: string
+  listId: string
+  number: number
+  title: string
+  dueAt: string | null
+  dueComplete: boolean
+  startAt: string | null
+  hasDescription: boolean
+  miroUrl: string | null
+  memberIds: string[]
+  labelIds: string[]
+  cover: CoverImage | null
+  coverSize: 'banner' | 'compact'
+  coverColor: string | null
+  counts: CardCounts
+  parentCardId: string | null
+  percentComplete: number
+  isMilestone: boolean
+  timelineOrder: number | null
+  archivedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF'
+
+export interface CardDependency {
+  id: string
+  boardId: string
+  predecessorCardId: string
+  successorCardId: string
+  depType: DependencyType
+  lagDays: number
+  createdAt: string
+}
+
+export interface DatedCheck {
+  id: string
+  cardId: string
+  cardTitle: string
+  cardNumber: number
+  checklistTitle?: string
+  text: string
+  startAt: string | null
+  dueAt: string | null
+  assigneeId: string | null
+  checked: boolean
+}
+
+export interface CardTemplateSummary {
+  id: string
+  boardId: string
+  title: string
+}
+
+export interface BoardJiraSettings {
+  projectKey: string | null
+  jql: string | null
+  syncEnabled: boolean
+  statusMap: Record<string, string>
+}
+
+export interface BoardSnapshot {
+  board: BoardSummary
+  lists: List[]
+  cards: CardSummary[]
+  members: BoardMember[]
+  labels: Label[]
+  checks: DatedCheck[]
+  templates: CardTemplateSummary[]
+  jira: BoardJiraSettings | null
+  /** Task dependencies for the spreadsheet-style PM timeline. */
+  dependencies?: CardDependency[]
+  /** Saved custom themes, so every viewer (including embeds) can paint a board that uses one. */
+  customThemes?: CustomTheme[]
+}
+
+export interface CheckItem {
+  id: string
+  checklistId: string
+  text: string
+  checked: boolean
+  checkedAt: string | null
+  checkedBy: string | null
+  assigneeId: string | null
+  startAt: string | null
+  dueAt: string | null
+}
+
+export interface Checklist {
+  id: string
+  cardId: string
+  title: string
+  items: CheckItem[]
+}
+
+export interface Comment {
+  id: string
+  cardId: string
+  memberId: string | null
+  authorName: string | null
+  body: string
+  createdAt: string
+  editedAt: string | null
+  /** Top-level comment this one replies to; null or absent for top-level comments. */
+  parentCommentId?: string | null
+}
+
+export interface Attachment {
+  id: string
+  cardId: string
+  kind: 'file' | 'link'
+  name: string
+  url: string
+  thumbUrl: string | null
+  mimeType: string | null
+  size: number | null
+  width: number | null
+  height: number | null
+  isImage: boolean
+  createdBy: string | null
+  createdAt: string
+  /** Imported metadata that points at a file we do not hold locally. */
+  external: boolean
+}
+
+export interface ActivityEntry {
+  id: number
+  boardId: string
+  cardId: string | null
+  memberId: string | null
+  actorName: string | null
+  type: string
+  data: Record<string, unknown>
+  createdAt: string
+}
+
+export interface CardRef {
+  id: string
+  boardId: string
+  boardTitle: string
+  listTitle: string
+  number: number
+  title: string
+  archived: boolean
+}
+
+export interface CardRelation {
+  id: string
+  card: CardRef
+}
+
+export interface JiraLink {
+  id: string
+  issueKey: string
+  summary: string | null
+  status: string | null
+  statusCategory: string | null
+  assignee: string | null
+  dueAt: string | null
+  priority: string | null
+  url: string | null
+  fetchedAt: string | null
+}
+
+export interface CardDetail extends CardSummary {
+  description: string
+  checklists: Checklist[]
+  comments: Comment[]
+  attachments: Attachment[]
+  activity: ActivityEntry[]
+  links: CardRelation[]
+  backlinks: CardRelation[]
+  jiraLinks: JiraLink[]
+  board: { id: string; title: string; color: string; canEdit: boolean; canAdmin: boolean }
+  list: { id: string; title: string; archivedAt: string | null }
+  coverAttachmentId: string | null
+}
+
+export type NotificationType = 'mention' | 'assigned' | 'due_soon' | 'overdue' | 'comment'
+
+export interface Notification {
+  id: string
+  type: NotificationType
+  boardId: string | null
+  cardId: string | null
+  actorId: string | null
+  data: {
+    cardTitle?: string
+    boardTitle?: string
+    excerpt?: string
+    dueAt?: string
+    item?: string
+  }
+  createdAt: string
+  readAt: string | null
+}
+
+export interface SearchResult {
+  card: CardSummary
+  boardTitle: string
+  boardColor: string
+  listTitle: string
+  listArchived: boolean
+  boardArchived: boolean
+  snippet: { field: 'title' | 'description' | 'comment' | 'checklist' | 'attachment'; text: string } | null
+}
+
+export interface SearchResponse {
+  results: SearchResult[]
+  total: number
+  truncated: boolean
+  query: {
+    text: string
+    terms: string[]
+  }
+}
+
+export interface RollupColumn {
+  stage: StageKey | 'other'
+  title: string
+  total: number
+  cards: Array<{ card: CardSummary; boardTitle: string; boardColor: string; listTitle: string }>
+}
+
+export interface RollupResponse {
+  columns: RollupColumn[]
+  boards: Array<{ id: string; title: string; color: string }>
+}
+
+export interface ImportPreview {
+  boardName: string
+  sourceId: string | null
+  lists: number
+  archivedLists: number
+  cards: number
+  archivedCards: number
+  checklists: number
+  checkItems: number
+  comments: number
+  attachments: number
+  labels: number
+  usedLabels: number
+  members: Array<{
+    sourceId: string
+    username: string
+    fullName: string
+    suggestedMemberId: string | null
+    isBoardAdmin: boolean
+  }>
+  previouslyImported: { boardId: string; title: string } | null
+  suggestedVisibility: Visibility
+  warnings: string[]
+}
+
+export interface ImportResult {
+  boardId: string
+  title: string
+  counts: {
+    lists: number
+    cards: number
+    checklists: number
+    checkItems: number
+    comments: number
+    attachments: number
+    labels: number
+    membersCreated: number
+    activity: number
+  }
+  warnings: string[]
+}
+
+export interface ServerEvent {
+  type: 'board' | 'boards' | 'notification' | 'members' | 'hello'
+  boardId?: string
+  cardId?: string
+  clientId?: string | null
+  /** Set on 'notification' events when a new notification was created. */
+  notificationId?: string | null
+  /** 'created' for a new notification, 'read' when read state changed. */
+  reason?: 'created' | 'read' | null
+}
+
+export type AiPmJobStatus = 'queued' | 'running' | 'done' | 'error'
+
+export interface AiPmJob {
+  id: string
+  boardId: string
+  memberId: string
+  memberName: string
+  prompt: string
+  status: AiPmJobStatus
+  message: string | null
+  summary: string | null
+  createdCount: number
+  updatedCount: number
+  dependencyCount: number
+  createdAt: string
+  updatedAt: string
+}

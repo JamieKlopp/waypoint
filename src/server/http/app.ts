@@ -1,0 +1,1676 @@
+import { brandingFile, brandingPayload, currentBranding } from '../branding'
+import { warmThumbnailThemes } from '../services/thumbnailTheme'
+import { createCustomTheme, deleteCustomTheme, listCustomThemes, updateCustomTheme } from '../services/customThemes'
+import { createReadStream } from 'node:fs'
+import fsp from 'node:fs/promises'
+import { Readable } from 'node:stream'
+import { Hono } from 'hono'
+import { streamSSE } from 'hono/streaming'
+import type { Ctx } from '../context'
+import { jiraConfigured } from '../config'
+import {
+  assertLoginAllowed,
+  clearLoginFailures,
+  clearSessionCookie,
+  destroySession,
+  memberForLogin,
+  openSession,
+  passwordMatches,
+  peerIp,
+  recordLoginFailure,
+  resolveAuth,
+  setSessionMember,
+  verifyPassword,
+  writeSessionCookie,
+} from '../auth'
+import { memberDto, listMembers, updateMember, updateOwnProfile, createMember, getMember } from '../services/members'
+import { AVATAR_MAX_BYTES, avatarEditInfo, clearAvatar, openAvatar, openAvatarOriginal, setAvatar } from '../services/avatars'
+import { THUMBNAIL_MAX_BYTES, clearBoardThumbnail, openBoardThumbnail, setBoardThumbnail, setBoardThumbnailUrl } from '../services/boardThumbnails'
+import { unreadCount, listNotifications, markRead } from '../services/notifications'
+import { boardActivity } from '../services/activity'
+import {
+  addBoardMember,
+  archivedItems,
+  boardSummary,
+  copyBoard,
+  createBoard,
+  createLabel,
+  deleteBoard,
+  deleteLabel,
+  getSnapshot,
+  listVisibleBoards,
+  openBoardBackground,
+  removeBoardMember,
+  setBoardArchived,
+  setBoardBackground,
+  setBoardTheme,
+  setStar,
+  updateBoard,
+  updateBoardMember,
+  updateLabel,
+} from '../services/boards'
+import { archiveAllCards, createList, deleteList, moveList, setListArchived, updateList } from '../services/lists'
+import {
+  addCardMember,
+  copyCard,
+  createCard,
+  deleteCard,
+  getCardDetail,
+  moveCard,
+  removeCardMember,
+  restoreCards,
+  setCardArchived,
+  setCardLabel,
+  updateCard,
+} from '../services/cards'
+import { createDependency, createTimelineTask, deleteDependency, listDependencies, replaceCardPredecessors } from '../services/timeline'
+import { createCheckItem, createChecklist, deleteCheckItem, deleteChecklist, restoreCheckItem, restoreChecklist, updateCheckItem, updateChecklist } from '../services/checklists'
+import { addComment, deleteComment, editComment } from '../services/comments'
+import { addFile, addLink, attachmentInfo, openAttachment, removeAttachment, restoreAttachment } from '../services/attachments'
+import { isOfficeDocument, officePdf } from '../services/officePreview'
+import { searchCards, type SearchQuery } from '../services/search'
+import { rollup } from '../services/rollup'
+import { importBoardExport, parseBoardExport, previewBoardExport } from '../services/importBoard'
+import { HttpError, badRequest, forbidden } from '../util/errors'
+import type { BoardSummary, Role } from '../../shared/types'
+import {
+  boolField,
+  intField,
+  isProtectedPath,
+  nullableStr,
+  readJson,
+  relativePath,
+  requireActor,
+  requireGate,
+  strField,
+  stringList,
+  visibilityField,
+  type AppEnv,
+} from './helpers'
+import { contentDisposition, embedDeniedPage, manifestResponse, embedIndexResponse, indexResponse, inlineType, previewContentType, previewKind, resolvePublicFile, sendPublicFile } from './files'
+import {
+  embedBoard,
+  embedCard,
+  ensureEmbedToken,
+  getEmbedInfo,
+  openEmbedBackground,
+  openEmbedFile,
+  resolveEmbedBoard,
+  revokeEmbedToken,
+  rotateEmbedToken,
+} from '../services/embed'
+import { resolveThumb } from '../images'
+import {
+  adminBoards,
+  adminCreateUser,
+  adminDeleteUser,
+  adminSetBoardRole,
+  adminUpdateUser,
+  listAdminUsers,
+  listAudit,
+  requireWorkspaceAdmin,
+  roleValue,
+  statusValue,
+} from '../services/admin'
+import {
+  acceptInvite,
+  adminPatchMember,
+  changeOwnPassword,
+  createInvite,
+  getInviteByToken,
+  listInvites,
+  revokeInvite,
+} from '../services/invites'
+import { createFeedback, listFeedback, updateFeedback } from '../services/feedback'
+import {
+  getMiroSyncStatus,
+  isMiroSyncBoard,
+  boardIdForCard,
+  boardIdForList,
+  recordMiroSyncComplete,
+  scheduleMiroSyncFromActivity,
+  triggerMiroSync,
+} from '../services/miroSync'
+import {
+  applyAiPmActions,
+  getAiPmBoardContext,
+  listAiPmJobs,
+  submitAiPmPrompt,
+  updateAiPmJobStatus,
+  type AiPmAction,
+} from '../services/aiPm'
+import { requireBoardAccess } from '../services/permissions'
+import { addCardLink, removeCardLink } from '../services/links'
+import { createCardFromTemplate, saveCardTemplate } from '../services/templates'
+import {
+  applyJiraWebhook,
+  createJiraIssue,
+  importJira,
+  jiraIssueTypes,
+  jiraProjects,
+  linkJiraIssue,
+  pushCardStatus,
+  refreshJiraLinks,
+  saveBoardJira,
+  testJira,
+  unlinkJira,
+} from '../services/jiraSync'
+
+function roleField(value: unknown): Role {
+  if (value !== 'admin' && value !== 'member' && value !== 'observer') throw badRequest('Role must be admin, member or observer')
+  return value
+}
+
+function sessionPayload(ctx: Ctx, memberId: string | null) {
+  const member = memberId ? getMember(ctx, memberId) : null
+  const workspace = ctx.db.get<{ id: string; name: string }>('SELECT id, name FROM workspaces WHERE id = ?', [ctx.workspaceId])!
+  return {
+    authMode: ctx.config.authMode,
+    me: member && !member.deactivated_at && member.status !== 'suspended' ? memberDto(member) : null,
+    workspace: { id: workspace.id, name: workspace.name },
+    members: listMembers(ctx).map(memberDto),
+    allowSelfSignup: ctx.config.allowSelfSignup && ctx.config.authMode === 'password',
+    maxUploadMb: ctx.config.maxUploadMb,
+    version: ctx.config.version,
+    unreadNotifications: member && !member.deactivated_at ? unreadCount(ctx, member.id) : 0,
+    jira: jiraConfigured(ctx.config),
+  }
+}
+
+export function createApp(ctx: Ctx) {
+  const app = new Hono<AppEnv>()
+  app.onError((err, c) => {
+    if (err instanceof HttpError) return c.json({ error: err.code, message: err.message }, err.status as 400)
+    console.error(err)
+    return c.json({ error: 'internal', message: 'Something went wrong on the server' }, 500)
+  })
+
+  app.use('*', async (c, next) => {
+    const rel = relativePath(c.req.path, ctx.config.basePath)
+    const publicApi = rel === '/api/jira/webhook' || rel.startsWith('/api/invites/')
+    if (ctx.config.authMode === 'header' && isProtectedPath(c.req.path, ctx.config.basePath) && !publicApi) {
+      const state = resolveAuth(ctx, c)
+      c.set('auth', state)
+    } else if (ctx.config.authMode === 'header') {
+      c.set('auth', { gate: false, member: null, sessionId: null })
+    } else {
+      c.set('auth', resolveAuth(ctx, c))
+    }
+    // 'Match thumbnail' palettes are read from disk once per thumbnail and cached; warm them before board data is built.
+    if (rel.startsWith('/api/') || rel.startsWith('/embed/api/')) await warmThumbnailThemes(ctx)
+    await next()
+    if (!c.res.headers.get('x-content-type-options')) c.header('x-content-type-options', 'nosniff')
+    if (!c.res.headers.get('referrer-policy')) c.header('referrer-policy', 'same-origin')
+  })
+
+  app.get('/healthz', (c) => c.json({ ok: true }))
+
+  // Instance branding (app name, tagline, logos, theme pack). Public: the sign-in page needs it.
+  app.get('/api/branding', (c) => c.json(brandingPayload(), 200, { 'cache-control': 'no-cache' }))
+
+  app.post('/login', async (c) => {
+    if (ctx.config.authMode !== 'password') throw badRequest('This server takes identity from the network sign-in')
+    const ip = peerIp(c) || 'unknown'
+    assertLoginAllowed(ip, ctx.config, ctx.now().getTime())
+    const body = await readJson(c)
+    const password = typeof body.password === 'string' ? body.password : ''
+    if (!password) {
+      recordLoginFailure(ip, ctx.config, ctx.now().getTime())
+      throw new HttpError(401, 'unauthenticated', 'That password is not right')
+    }
+    const who = typeof body.user === 'string' ? body.user.slice(0, 200) : ''
+    const member = memberForLogin(ctx, who)
+    if (who.trim() && !member) {
+      recordLoginFailure(ip, ctx.config, ctx.now().getTime())
+      throw new HttpError(401, 'unknown_person', 'No active person in this workspace matches that name')
+    }
+    // If the matched account has a personal password, verify ONLY against it (never the shared site password).
+    // Accounts without a personal password yet (legacy) continue to verify against the shared site password.
+    const valid = member?.password_hash
+      ? verifyPassword(password, member.password_hash)
+      : passwordMatches(ctx.config, password)
+    if (!valid) {
+      recordLoginFailure(ip, ctx.config, ctx.now().getTime())
+      throw new HttpError(401, 'unauthenticated', 'That password is not right')
+    }
+    clearLoginFailures(ip)
+    const token = openSession(ctx, { memberId: member?.id ?? null, ip, userAgent: c.req.header('user-agent') ?? null })
+    writeSessionCookie(c, ctx, token)
+    return c.json({ ok: true, me: member ? memberDto(member) : null })
+  })
+
+  app.post('/logout', (c) => {
+    const auth = c.get('auth')
+    if (auth?.sessionId) destroySession(ctx, auth.sessionId)
+    clearSessionCookie(c, ctx)
+    return c.json({ ok: true })
+  })
+
+  app.get('/api/session', (c) => {
+    const auth = requireGate(c)
+    return c.json(sessionPayload(ctx, auth.member?.id ?? null))
+  })
+
+  app.post('/api/session/identity', async (c) => {
+    if (ctx.config.authMode !== 'password') throw badRequest('Identity comes from the network sign-in on this server')
+    const auth = requireGate(c)
+    const body = await readJson(c)
+    const memberId = strField(body, 'memberId', 80)
+    if (memberId) {
+      if (auth.member && auth.member.id !== memberId && auth.member.role !== 'admin') {
+        throw forbidden('Only workspace admins can switch to another person')
+      }
+      const member = getMember(ctx, memberId)
+      if (!member || member.deactivated_at || member.status === 'suspended') throw badRequest('That person is not available')
+      if (!auth.member && member.password_hash) {
+        throw forbidden('Sign in with this account’s password')
+      }
+      setSessionMember(ctx, auth.sessionId!, member.id)
+      return c.json(sessionPayload(ctx, member.id))
+    }
+    const displayName = strField(body, 'displayName', 80)?.trim()
+    if (!displayName) throw badRequest('Choose a person or enter a name')
+    const count = ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM members WHERE workspace_id = ?', [ctx.workspaceId])!.n
+    if (count > 0 && auth.member && auth.member.role !== 'admin') {
+      throw forbidden('Only workspace admins can create or switch to another person')
+    }
+    if (count > 0 && !ctx.config.allowSelfSignup) throw forbidden('New profiles are turned off')
+    const member = createMember(ctx, {
+      displayName,
+      username: strField(body, 'username', 40),
+      role: count === 0 ? 'admin' : 'member',
+    })
+    setSessionMember(ctx, auth.sessionId!, member.id)
+    return c.json(sessionPayload(ctx, member.id), 201)
+  })
+
+  app.post('/api/account/password', async (c) => {
+    if (ctx.config.authMode !== 'password') throw badRequest('Passwords are managed by the network sign-in on this server')
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const updated = changeOwnPassword(ctx, actor, {
+      currentPassword: typeof body.currentPassword === 'string' ? body.currentPassword : '',
+      newPassword: typeof body.newPassword === 'string' ? body.newPassword : '',
+    })
+    return c.json({ ok: true, me: memberDto(updated) })
+  })
+
+  // ---- Public invite acceptance routes (no login required; the invite token is the credential) ----
+  app.get('/api/invites/:token', (c) => {
+    const info = getInviteByToken(ctx, c.req.param('token'))
+    return c.json(info, 200, { 'cache-control': 'no-store' })
+  })
+
+  app.post('/api/invites/:token/accept', async (c) => {
+    if (ctx.config.authMode !== 'password') throw badRequest('This server takes identity from the network sign-in')
+    const ip = peerIp(c) || 'unknown'
+    assertLoginAllowed(ip, ctx.config, ctx.now().getTime())
+    const body = await readJson(c)
+    const name = typeof body.name === 'string' ? body.name : ''
+    const password = typeof body.password === 'string' ? body.password : ''
+    const member = acceptInvite(ctx, c.req.param('token'), { name, password })
+    clearLoginFailures(ip)
+    const sessionToken = openSession(ctx, { memberId: member.id, ip, userAgent: c.req.header('user-agent') ?? null })
+    writeSessionCookie(c, ctx, sessionToken)
+    return c.json({ ok: true, me: memberDto(member) }, 200, { 'cache-control': 'no-store' })
+  })
+
+  app.get('/api/members', (c) => {
+    requireActor(c)
+    const include = c.req.query('deactivated') === '1'
+    return c.json({ members: listMembers(ctx, { includeDeactivated: include }).map(memberDto) })
+  })
+
+  app.post('/api/members', async (c) => {
+    const actor = requireActor(c)
+    if (actor.member.role !== 'admin') throw forbidden('Only a workspace admin can add people')
+    const body = await readJson(c)
+    const displayName = strField(body, 'displayName', 80)?.trim()
+    if (!displayName) throw badRequest('A display name is required')
+    const role = body.role === undefined ? 'member' : roleField(body.role)
+    const member = createMember(ctx, { displayName, username: strField(body, 'username', 40), role })
+    return c.json(memberDto(member), 201)
+  })
+
+  app.patch('/api/members/:id', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const member = updateMember(ctx, actor, c.req.param('id'), {
+      displayName: strField(body, 'displayName', 80),
+      username: strField(body, 'username', 40),
+      initials: strField(body, 'initials', 3),
+      email: nullableStr(body, 'email', 200),
+      color: strField(body, 'color', 20),
+      role: body.role === undefined ? undefined : roleField(body.role),
+      deactivated: boolField(body, 'deactivated'),
+    })
+    return c.json(memberDto(member))
+  })
+
+  // ---- Profile pictures ----
+  const avatarOwner = (c: Parameters<typeof requireActor>[0]) => {
+    if (c.req.header('x-embed-token')) throw new HttpError(401, 'unauthenticated', 'Embed links cannot change profiles')
+    return requireActor(c)
+  }
+  app.patch('/api/profile', async (c) => {
+    const actor = avatarOwner(c)
+    const body = await readJson(c)
+    const member = updateOwnProfile(ctx, actor, actor.member.id, {
+      displayName: strField(body, 'displayName', 80),
+      username: strField(body, 'username', 40),
+    })
+    return c.json(memberDto(member))
+  })
+  app.patch('/api/members/:id/profile', async (c) => {
+    const actor = avatarOwner(c)
+    const body = await readJson(c)
+    const member = updateOwnProfile(ctx, actor, c.req.param('id'), {
+      displayName: strField(body, 'displayName', 80),
+      username: strField(body, 'username', 40),
+    })
+    return c.json(memberDto(member))
+  })
+  const readAvatarUpload = async (c: Parameters<typeof requireActor>[0]) => {
+    const declared = Number(c.req.header('content-length') || 0)
+    // The cropped square plus, for a new photo, the uncropped original (each up to 25 MB).
+    if (declared > AVATAR_MAX_BYTES * 2 + 256 * 1024) throw badRequest('Profile pictures must be 25 MB or smaller')
+    let form: Record<string, unknown>
+    try {
+      form = await c.req.parseBody({ all: false })
+    } catch {
+      throw badRequest('Choose an image file')
+    }
+    const file = form.file
+    if (!(file instanceof File)) throw badRequest('Choose an image file')
+    if (file.size > AVATAR_MAX_BYTES) throw badRequest('Profile pictures must be 25 MB or smaller')
+    const original = form.original
+    if (original !== undefined && !(original instanceof File)) throw badRequest('Choose an image file')
+    if (original instanceof File && original.size > AVATAR_MAX_BYTES) throw badRequest('Profile pictures must be 25 MB or smaller')
+    const crop = typeof form.crop === 'string' ? form.crop : null
+    if (crop && crop.length > 500) throw badRequest('Crop settings are not valid')
+    return {
+      bytes: new Uint8Array(await file.arrayBuffer()),
+      type: file.type,
+      original: original instanceof File ? new Uint8Array(await original.arrayBuffer()) : null,
+      crop,
+      recrop: form.recrop === '1',
+    }
+  }
+  app.post('/api/members/:id/avatar', async (c) => {
+    const actor = avatarOwner(c)
+    const upload = await readAvatarUpload(c)
+    return c.json(
+      memberDto(
+        await setAvatar(ctx, actor, c.req.param('id'), upload.bytes, upload.type, {
+          original: upload.original,
+          crop: upload.crop,
+          recrop: upload.recrop,
+        }),
+      ),
+    )
+  })
+  app.get('/api/members/:id/avatar-edit', (c) => {
+    const actor = avatarOwner(c)
+    c.header('cache-control', 'no-store')
+    return c.json(avatarEditInfo(ctx, actor, c.req.param('id')))
+  })
+  app.get('/api/members/:id/avatar-original', async (c) => {
+    const actor = avatarOwner(c)
+    const opened = openAvatarOriginal(ctx, actor, c.req.param('id'))
+    const data = await fsp.readFile(opened.absolutePath)
+    return c.body(data, 200, {
+      'content-type': opened.mime,
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+    })
+  })
+  app.delete('/api/members/:id/avatar', async (c) => {
+    const actor = avatarOwner(c)
+    return c.json(memberDto(await clearAvatar(ctx, actor, c.req.param('id'))))
+  })
+  const sendAvatar = async (c: any, id: string) => {
+    const opened = openAvatar(ctx, id)
+    const data = await fsp.readFile(opened.absolutePath)
+    return c.body(data, 200, {
+      'content-type': opened.mime,
+      'cache-control': 'private, max-age=86400',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+    })
+  }
+  app.get('/files/avatars/:id', async (c) => {
+    requireActor(c)
+    return sendAvatar(c, c.req.param('id'))
+  })
+
+  // ---- Admin Console: workspace user management (workspace admins only) ----
+  const adminActor = (c: Parameters<typeof requireActor>[0]) => {
+    // Embed links are read-only board views; they never reach admin routes.
+    if (c.req.header('x-embed-token') || c.req.query('token')) {
+      throw new HttpError(401, 'unauthenticated', 'Embed links cannot use the Admin Console')
+    }
+    const actor = requireActor(c)
+    requireWorkspaceAdmin(actor)
+    return actor
+  }
+  const boardList = (value: unknown): { boardId: string; role: Role }[] | undefined => {
+    if (value === undefined || value === null) return undefined
+    if (!Array.isArray(value)) throw badRequest('boards must be a list')
+    return value.map((item) => {
+      if (!item || typeof item !== 'object' || typeof (item as any).boardId !== 'string') throw badRequest('Each board needs a boardId')
+      return { boardId: (item as any).boardId, role: (item as any).role === undefined ? 'member' : roleValue((item as any).role, 'Board role') }
+    })
+  }
+
+  app.get('/api/admin/users', (c) => {
+    adminActor(c)
+    return c.json({ users: listAdminUsers(ctx), boards: adminBoards(ctx), roles: ['admin', 'member', 'observer'] })
+  })
+
+  app.post('/api/admin/users', async (c) => {
+    const actor = adminActor(c)
+    const body = await readJson(c)
+    const user = adminCreateUser(ctx, actor, {
+      displayName: strField(body, 'displayName', 80),
+      email: nullableStr(body, 'email', 200),
+      username: strField(body, 'username', 40),
+      role: body.role === undefined ? undefined : roleValue(body.role, 'Workspace role'),
+      boards: boardList(body.boards),
+    })
+    return c.json(user, 201)
+  })
+
+  app.patch('/api/admin/users/:id', async (c) => {
+    const actor = adminActor(c)
+    const body = await readJson(c)
+    const user = adminUpdateUser(ctx, actor, c.req.param('id'), {
+      displayName: strField(body, 'displayName', 80),
+      email: nullableStr(body, 'email', 200),
+      username: strField(body, 'username', 40),
+      role: body.role === undefined ? undefined : roleValue(body.role, 'Workspace role'),
+      status: body.status === undefined ? undefined : statusValue(body.status),
+    })
+    return c.json(user)
+  })
+
+  app.put('/api/admin/users/:id/boards/:boardId', async (c) => {
+    const actor = adminActor(c)
+    const body = await readJson(c)
+    return c.json(adminSetBoardRole(ctx, actor, c.req.param('id'), c.req.param('boardId'), roleValue(body.role, 'Board role')))
+  })
+
+  app.delete('/api/admin/users/:id/boards/:boardId', (c) => {
+    const actor = adminActor(c)
+    return c.json(adminSetBoardRole(ctx, actor, c.req.param('id'), c.req.param('boardId'), null))
+  })
+
+  app.delete('/api/admin/users/:id', async (c) => {
+    const actor = adminActor(c)
+    const body = await readJson(c)
+    const confirm = strField(body, 'confirmUsername', 60) ?? c.req.query('confirm') ?? undefined
+    try {
+      return c.json(adminDeleteUser(ctx, actor, c.req.param('id'), confirm))
+    } catch (err) {
+      // Admin delete failures are rare and matter, so they always leave a line in server.log.
+      console.error('[admin] delete user ' + c.req.param('id') + ' failed:', err instanceof Error ? err.message : err)
+      throw err
+    }
+  })
+
+  app.get('/api/admin/audit', (c) => {
+    adminActor(c)
+    const limit = Number(c.req.query('limit') ?? 100)
+    return c.json({ entries: listAudit(ctx, Number.isFinite(limit) ? limit : 100) })
+  })
+
+  // ---- Feedback: feature requests and bug reports (migration 8) ----
+  app.post('/api/feedback', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c, 40_000)
+    const feedback = createFeedback(ctx, actor, {
+      kind: body.kind,
+      title: body.title,
+      details: body.details,
+      pagePath: body.pagePath,
+      boardId: body.boardId,
+    })
+    return c.json({ feedback }, 201)
+  })
+
+  app.get('/api/feedback', (c) => {
+    const actor = requireActor(c)
+    const result = listFeedback(ctx, actor, { status: c.req.query('status') ?? null })
+    return c.json({ feedback: result.items, scope: result.scope })
+  })
+
+  app.patch('/api/feedback/:id', async (c) => {
+    const actor = adminActor(c)
+    const body = await readJson(c, 20_000)
+    const feedback = updateFeedback(ctx, actor, c.req.param('id'), { status: body.status, adminNote: body.adminNote })
+    return c.json({ feedback })
+  })
+
+  app.get('/api/admin/invites', (c) => {
+    adminActor(c)
+    return c.json({
+      invites: listInvites(ctx),
+      members: listMembers(ctx, { includeDeactivated: true }).map(memberDto),
+    })
+  })
+
+  app.post('/api/admin/invites', async (c) => {
+    const actor = adminActor(c)
+    const body = await readJson(c)
+    const email = strField(body, 'email', 200) ?? ''
+    const role = body.role === undefined ? undefined : roleValue(body.role, 'Workspace role')
+    const created = createInvite(ctx, actor, { email, role })
+    const forwardedProto = ctx.config.trustProxy ? c.req.header('x-forwarded-proto')?.split(',')[0]?.trim() : undefined
+    const forwardedHost = ctx.config.trustProxy ? c.req.header('x-forwarded-host')?.split(',')[0]?.trim() : undefined
+    const reqUrl = new URL(c.req.url)
+    const proto = forwardedProto || reqUrl.protocol.replace(':', '')
+    const host = forwardedHost || c.req.header('host') || reqUrl.host
+    const base = ctx.config.basePath === '/' ? '' : ctx.config.basePath.replace(/\/$/, '')
+    const path = `${base}${created.path}`
+    const url = `${proto}://${host}${path}`
+    return c.json({ invite: created.invite, token: created.token, path, url }, 201, { 'cache-control': 'no-store' })
+  })
+
+  app.delete('/api/admin/invites/:id', (c) => {
+    const actor = adminActor(c)
+    const invite = revokeInvite(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true, invite })
+  })
+
+  app.patch('/api/admin/members/:id', async (c) => {
+    const actor = adminActor(c)
+    const body = await readJson(c)
+    const member = adminPatchMember(ctx, actor, c.req.param('id'), {
+      role: body.role === undefined ? undefined : roleValue(body.role, 'Workspace role'),
+      active: boolField(body, 'active'),
+    })
+    return c.json(memberDto(member))
+  })
+
+  // ---- Custom themes (Theme designer in Board settings > Board theme) ----
+  const themeWriter = (c: Parameters<typeof requireActor>[0]) => {
+    if (c.req.header('x-embed-token') || c.req.query('token')) {
+      throw new HttpError(401, 'unauthenticated', 'Embed links cannot change themes')
+    }
+    return requireActor(c)
+  }
+
+  app.get('/api/themes/custom', (c) => {
+    requireActor(c)
+    return c.json({ themes: listCustomThemes(ctx) })
+  })
+
+  app.post('/api/themes/custom', async (c) => {
+    const actor = themeWriter(c)
+    const body = await readJson(c)
+    return c.json(createCustomTheme(ctx, actor, { name: body.name, tokens: body.tokens }), 201)
+  })
+
+  app.patch('/api/themes/custom/:id', async (c) => {
+    const actor = themeWriter(c)
+    const body = await readJson(c)
+    const input: { name?: unknown; tokens?: unknown } = {}
+    if ('name' in body) input.name = body.name
+    if ('tokens' in body) input.tokens = body.tokens
+    return c.json(updateCustomTheme(ctx, actor, c.req.param('id'), input))
+  })
+
+  app.delete('/api/themes/custom/:id', (c) => {
+    const actor = themeWriter(c)
+    return c.json(deleteCustomTheme(ctx, actor, c.req.param('id')))
+  })
+
+  app.get('/api/boards', (c) => {
+    const actor = requireActor(c)
+    const archived = c.req.query('archived')
+    const templates = c.req.query('templates')
+    return c.json({
+      customThemes: listCustomThemes(ctx),
+      boards: listVisibleBoards(ctx, actor.member, {
+        archived: archived === 'only' ? 'only' : archived === 'include' ? 'include' : 'exclude',
+        templates: templates === 'only' ? 'only' : templates === 'exclude' ? 'exclude' : 'include',
+      }),
+    })
+  })
+
+  app.post('/api/boards', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const title = strField(body, 'title', 200)
+    if (!title?.trim()) throw badRequest('A board title is required')
+    const board = createBoard(ctx, actor, {
+      title,
+      description: strField(body, 'description', 5000),
+      visibility: visibilityField(body),
+      color: strField(body, 'color', 20),
+      miroUrl: nullableStr(body, 'miroUrl', 2000),
+      template: strField(body, 'template', 80) ?? 'standard',
+      includeSidelined: boolField(body, 'includeSidelined'),
+      isTemplate: boolField(body, 'isTemplate'),
+      theme: strField(body, 'theme', 64),
+    })
+    return c.json(board, 201)
+  })
+
+  app.get('/api/boards/:id', (c) => {
+    const actor = requireActor(c)
+    const snapshot = getSnapshot(ctx, actor.member, c.req.param('id'))
+    // Someone is looking at the board: pull Miro changes in the background (throttled).
+    if (!c.req.header('x-embed-token') && !c.req.query('token')) scheduleMiroSyncFromActivity(ctx, c.req.param('id'), 'board opened')
+    return c.json(snapshot)
+  })
+
+  // ---- On-demand Miro sync (boards listed in WAYPOINT_SYNC_BOARD_IDS) ----
+  app.get('/api/boards/:id/miro-sync', (c) => {
+    const actor = requireActor(c)
+    const boardId = c.req.param('id')
+    requireBoardAccess(ctx, actor.member, boardId, 'view')
+    return c.json(getMiroSyncStatus(boardId), 200, { 'cache-control': 'no-store' })
+  })
+
+  app.post('/api/boards/:id/miro-sync', async (c) => {
+    const actor = requireActor(c)
+    if (c.req.header('x-embed-token') || c.req.query('token')) {
+      throw new HttpError(401, 'unauthenticated', 'Embed links cannot start a Miro sync')
+    }
+    const boardId = c.req.param('id')
+    requireBoardAccess(ctx, actor.member, boardId, 'edit')
+    if (!isMiroSyncBoard(boardId)) throw badRequest('Miro sync is not set up for this board')
+    const result = await triggerMiroSync(ctx, boardId, actor.member.display_name || actor.member.username || actor.member.id)
+    return c.json({ ...result.status, triggered: result.triggered, cooldown: result.cooldown }, result.cooldown ? 200 : 202, {
+      'cache-control': 'no-store',
+    })
+  })
+
+  // Called only by the sync script on this machine. Cloudflare tunnel traffic also
+  // arrives from loopback, but it always carries forwarding headers, so any such
+  // header means the request came from outside and is refused.
+  app.post('/api/internal/miro-sync-complete', async (c) => {
+    const peer = peerIp(c)
+    const loopback = peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1'
+    const forwarded =
+      c.req.header('x-forwarded-for') !== undefined ||
+      c.req.header('cf-connecting-ip') !== undefined ||
+      c.req.header('x-forwarded-host') !== undefined ||
+      c.req.header('x-real-ip') !== undefined ||
+      c.req.header('forwarded') !== undefined
+    if (!loopback || forwarded) return c.json({ error: 'forbidden', message: 'Local requests only' }, 403)
+    const body = await readJson(c, 20_000)
+    const boardId = typeof body.boardId === 'string' ? body.boardId : ''
+    if (!isMiroSyncBoard(boardId)) throw badRequest('Miro sync is not set up for this board')
+    return c.json({ ok: true, status: recordMiroSyncComplete(ctx, boardId, body) })
+  })
+
+  // ---- Real-time AI Project Builder (Timeline & Gantt) ----
+  const isStrictLoopback = (c: import('hono').Context<AppEnv>): boolean => {
+    const peer = peerIp(c)
+    const loopback = peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1'
+    const forwarded =
+      c.req.header('x-forwarded-for') !== undefined ||
+      c.req.header('cf-connecting-ip') !== undefined ||
+      c.req.header('x-forwarded-host') !== undefined ||
+      c.req.header('x-real-ip') !== undefined ||
+      c.req.header('forwarded') !== undefined
+    return loopback && !forwarded
+  }
+
+  app.get('/api/boards/:id/ai-pm', (c) => {
+    const actor = requireActor(c)
+    const boardId = c.req.param('id')
+    requireBoardAccess(ctx, actor.member, boardId, 'view')
+    return c.json({ jobs: listAiPmJobs(boardId) }, 200, { 'cache-control': 'no-store' })
+  })
+
+  app.post('/api/boards/:id/ai-pm', async (c) => {
+    const actor = requireActor(c)
+    if (c.req.header('x-embed-token') || c.req.query('token')) {
+      throw new HttpError(401, 'unauthenticated', 'Embed links cannot run the AI Project Builder')
+    }
+    const boardId = c.req.param('id')
+    const body = await readJson(c, 32_000)
+    const prompt = typeof body.prompt === 'string' ? body.prompt : ''
+    const { job } = submitAiPmPrompt(ctx, actor, boardId, prompt)
+    return c.json({ job }, 202, { 'cache-control': 'no-store' })
+  })
+
+  app.get('/api/internal/ai-pm-board/:boardId', (c) => {
+    if (!isStrictLoopback(c)) return c.json({ error: 'forbidden', message: 'Local requests only' }, 403)
+    return c.json(getAiPmBoardContext(ctx, c.req.param('boardId')), 200, { 'cache-control': 'no-store' })
+  })
+
+  app.post('/api/internal/ai-pm-status', async (c) => {
+    if (!isStrictLoopback(c)) return c.json({ error: 'forbidden', message: 'Local requests only' }, 403)
+    const body = await readJson(c, 32_000)
+    const job = updateAiPmJobStatus(ctx, {
+      requestId: typeof body.requestId === 'string' ? body.requestId : '',
+      status: typeof body.status === 'string' ? body.status : '',
+      message: body.message === null ? null : typeof body.message === 'string' ? body.message : undefined,
+      summary: body.summary === null ? null : typeof body.summary === 'string' ? body.summary : undefined,
+    })
+    return c.json({ ok: true, job })
+  })
+
+  app.post('/api/internal/ai-pm-apply', async (c) => {
+    if (!isStrictLoopback(c)) return c.json({ error: 'forbidden', message: 'Local requests only' }, 403)
+    const body = await readJson(c, 512_000)
+    const result = applyAiPmActions(ctx, {
+      requestId: typeof body.requestId === 'string' ? body.requestId : undefined,
+      boardId: typeof body.boardId === 'string' ? body.boardId : '',
+      memberId: typeof body.memberId === 'string' ? body.memberId : undefined,
+      actions: Array.isArray(body.actions) ? (body.actions as AiPmAction[]) : [],
+      summary: typeof body.summary === 'string' ? body.summary : undefined,
+    })
+    return c.json(result)
+  })
+
+  app.get('/api/boards/:id/embed', (c) => {
+    const actor = requireActor(c)
+    return c.json(getEmbedInfo(ctx, actor.member, c.req.param('id')))
+  })
+  app.post('/api/boards/:id/embed', (c) => {
+    const actor = requireActor(c)
+    return c.json(ensureEmbedToken(ctx, actor.member, c.req.param('id')))
+  })
+  app.post('/api/boards/:id/embed/rotate', (c) => {
+    const actor = requireActor(c)
+    return c.json(rotateEmbedToken(ctx, actor.member, c.req.param('id')))
+  })
+  app.delete('/api/boards/:id/embed', (c) => {
+    const actor = requireActor(c)
+    return c.json(revokeEmbedToken(ctx, actor.member, c.req.param('id')))
+  })
+
+  app.patch('/api/boards/:id', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const boardId = c.req.param('id')
+    let board: BoardSummary | null = null
+    const background =
+      'backgroundColor' in body || 'backgroundFit' in body || body.clearBackground === true
+    if ('theme' in body) {
+      const theme = strField(body, 'theme', 64)
+      if (theme === undefined) throw badRequest('theme must be text')
+      board = await setBoardTheme(ctx, actor, boardId, theme, { backgroundInRequest: background })
+    }
+    const hasCore = ['title', 'description', 'visibility', 'color', 'miroUrl', 'isTemplate'].some((key) => key in body)
+    board = hasCore
+      ? updateBoard(ctx, actor, boardId, {
+          title: strField(body, 'title', 200),
+          description: strField(body, 'description', 5000),
+          visibility: visibilityField(body),
+          color: strField(body, 'color', 20),
+          miroUrl: nullableStr(body, 'miroUrl', 2000),
+          isTemplate: boolField(body, 'isTemplate'),
+        })
+      : (board ?? boardSummary(ctx, actor.member, boardId))
+    if (background) {
+      board = await setBoardBackground(ctx, actor, boardId, {
+        color: 'backgroundColor' in body ? nullableStr(body, 'backgroundColor', 20) : undefined,
+        fit: strField(body, 'backgroundFit', 20),
+        clear: boolField(body, 'clearBackground') === true,
+      })
+    }
+    return c.json(board)
+  })
+  app.post('/api/boards/:id/background', async (c) => {
+    const actor = requireActor(c)
+    const form = await c.req.parseBody({ all: false })
+    const file = form.file
+    if (!(file instanceof File)) throw badRequest('Choose an image')
+    if (file.size > ctx.config.maxUploadMb * 1024 * 1024) throw badRequest(`Files must be ${ctx.config.maxUploadMb} MB or smaller`)
+    const fit = typeof form.fit === 'string' ? form.fit : undefined
+    const board = await setBoardBackground(ctx, actor, c.req.param('id'), {
+      image: new Uint8Array(await file.arrayBuffer()),
+      fit,
+    })
+    return c.json(board)
+  })
+  app.delete('/api/boards/:id/background', async (c) => {
+    const actor = requireActor(c)
+    return c.json(await setBoardBackground(ctx, actor, c.req.param('id'), { clear: true }))
+  })
+  app.get('/api/boards/:id/background', async (c) => {
+    const actor = requireActor(c)
+    const opened = openBoardBackground(ctx, actor.member, c.req.param('id'))
+    const data = await fsp.readFile(opened.absolutePath)
+    return c.body(data, 200, {
+      'content-type': 'image/jpeg',
+      'cache-control': 'private, max-age=300',
+      'x-content-type-options': 'nosniff',
+    })
+  })
+
+  // ---- Board thumbnails (Home page photo for each board) ----
+  const readThumbnailUpload = async (c: Parameters<typeof requireActor>[0]) => {
+    const declared = Number(c.req.header('content-length') || 0)
+    if (declared > THUMBNAIL_MAX_BYTES + 64 * 1024) throw badRequest('Board thumbnails must be 25 MB or smaller')
+    let form: Record<string, unknown>
+    try {
+      form = await c.req.parseBody({ all: false })
+    } catch {
+      throw badRequest('Choose an image file')
+    }
+    const file = form.file
+    if (!(file instanceof File)) throw badRequest('Choose an image file')
+    if (file.size > THUMBNAIL_MAX_BYTES) throw badRequest('Board thumbnails must be 25 MB or smaller')
+    return new Uint8Array(await file.arrayBuffer())
+  }
+  app.post('/api/boards/:id/thumbnail', async (c) => {
+    if (c.req.header('x-embed-token')) throw new HttpError(401, 'unauthenticated', 'Embed links cannot change boards')
+    const actor = requireActor(c)
+    const boardId = c.req.param('id')
+    // A JSON body { url } links an external image; a multipart body uploads a file.
+    if (/^application\/json\b/i.test(c.req.header('content-type') || '')) {
+      const body = await readJson(c, 16 * 1024)
+      await setBoardThumbnailUrl(ctx, actor, boardId, body.url)
+      return c.json(boardSummary(ctx, actor.member, boardId))
+    }
+    await setBoardThumbnail(ctx, actor, boardId, await readThumbnailUpload(c))
+    return c.json(boardSummary(ctx, actor.member, boardId))
+  })
+  app.delete('/api/boards/:id/thumbnail', async (c) => {
+    if (c.req.header('x-embed-token')) throw new HttpError(401, 'unauthenticated', 'Embed links cannot change boards')
+    const actor = requireActor(c)
+    const boardId = c.req.param('id')
+    await clearBoardThumbnail(ctx, actor, boardId)
+    return c.json(boardSummary(ctx, actor.member, boardId))
+  })
+  app.get('/files/board-thumbnails/:id', async (c) => {
+    const actor = requireActor(c)
+    const opened = openBoardThumbnail(ctx, actor.member, c.req.param('id'))
+    const data = await fsp.readFile(opened.absolutePath)
+    return c.body(data, 200, {
+      'content-type': opened.mime,
+      'cache-control': 'private, max-age=86400',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+    })
+  })
+
+  app.post('/api/boards/:id/archive', (c) => {
+    const actor = requireActor(c)
+    return c.json(setBoardArchived(ctx, actor, c.req.param('id'), true))
+  })
+  app.post('/api/boards/:id/restore', (c) => {
+    const actor = requireActor(c)
+    return c.json(setBoardArchived(ctx, actor, c.req.param('id'), false))
+  })
+  app.delete('/api/boards/:id', async (c) => {
+    const actor = requireActor(c)
+    await deleteBoard(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+  app.post('/api/boards/:id/copy', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const title = strField(body, 'title', 200)
+    if (!title?.trim()) throw badRequest('A title is required')
+    return c.json(
+      copyBoard(ctx, actor, c.req.param('id'), {
+        title,
+        includeCards: boolField(body, 'includeCards') !== false,
+        visibility: visibilityField(body),
+        color: strField(body, 'color', 20),
+        asTemplate: boolField(body, 'asTemplate'),
+        keepMembers: boolField(body, 'keepMembers'),
+      }),
+      201,
+    )
+  })
+  app.post('/api/boards/:id/star', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    setStar(ctx, actor, c.req.param('id'), boolField(body, 'starred') !== false)
+    return c.json(boardSummary(ctx, actor.member, c.req.param('id')))
+  })
+  app.get('/api/boards/:id/archive-items', (c) => {
+    const actor = requireActor(c)
+    return c.json(archivedItems(ctx, actor.member, c.req.param('id')))
+  })
+  app.get('/api/boards/:id/activity', (c) => {
+    const actor = requireActor(c)
+    const boardId = c.req.param('id')
+    getSnapshot(ctx, actor.member, boardId)
+    const before = Number(c.req.query('before'))
+    return c.json({ entries: boardActivity(ctx, boardId, { before: Number.isFinite(before) && before > 0 ? before : undefined, limit: 80 }) })
+  })
+  app.post('/api/boards/:id/members', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const memberId = strField(body, 'memberId', 80)
+    if (!memberId) throw badRequest('Choose a person')
+    addBoardMember(ctx, actor, c.req.param('id'), memberId, body.role === undefined ? 'member' : roleField(body.role))
+    return c.json(getSnapshot(ctx, actor.member, c.req.param('id')))
+  })
+  app.patch('/api/boards/:id/members/:memberId', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    updateBoardMember(ctx, actor, c.req.param('id'), c.req.param('memberId'), roleField(body.role))
+    return c.json(getSnapshot(ctx, actor.member, c.req.param('id')))
+  })
+  app.delete('/api/boards/:id/members/:memberId', (c) => {
+    const actor = requireActor(c)
+    removeBoardMember(ctx, actor, c.req.param('id'), c.req.param('memberId'))
+    return c.json(getSnapshot(ctx, actor.member, c.req.param('id')))
+  })
+  app.post('/api/boards/:id/labels', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const color = strField(body, 'color', 20)
+    if (!color) throw badRequest('Choose a color')
+    return c.json(createLabel(ctx, actor, c.req.param('id'), { name: strField(body, 'name', 60), color }), 201)
+  })
+  app.patch('/api/labels/:id', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    return c.json(updateLabel(ctx, actor, c.req.param('id'), { name: strField(body, 'name', 60), color: strField(body, 'color', 20) }))
+  })
+  app.delete('/api/labels/:id', (c) => {
+    const actor = requireActor(c)
+    deleteLabel(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+
+  app.post('/api/boards/:id/lists', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const title = strField(body, 'title', 120)
+    if (!title?.trim()) throw badRequest('A list title is required')
+    return c.json(createList(ctx, actor, c.req.param('id'), { title, index: intField(body, 'index') }), 201)
+  })
+  app.patch('/api/lists/:id', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const title = strField(body, 'title', 120)
+    const color = nullableStr(body, 'color', 20)
+    const collapsed = boolField(body, 'collapsed')
+    if (title !== undefined && !title.trim()) throw badRequest('A list title is required')
+    if (title === undefined && color === undefined && collapsed === undefined) throw badRequest('Nothing to change')
+    return c.json(updateList(ctx, actor, c.req.param('id'), { title, color, collapsed }))
+  })
+  app.post('/api/lists/:id/move', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const index = intField(body, 'index')
+    if (index === undefined || index < 0) throw badRequest('An index is required')
+    return c.json(moveList(ctx, actor, c.req.param('id'), index))
+  })
+  app.post('/api/lists/:id/archive', (c) => {
+    const actor = requireActor(c)
+    return c.json(setListArchived(ctx, actor, c.req.param('id'), true))
+  })
+  app.post('/api/lists/:id/restore', (c) => {
+    const actor = requireActor(c)
+    return c.json(setListArchived(ctx, actor, c.req.param('id'), false))
+  })
+  app.delete('/api/lists/:id', async (c) => {
+    const actor = requireActor(c)
+    await deleteList(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+  app.post('/api/lists/:id/archive-cards', (c) => {
+    const actor = requireActor(c)
+    const ids = archiveAllCards(ctx, actor, c.req.param('id'))
+    scheduleMiroSyncFromActivity(ctx, boardIdForList(ctx, c.req.param('id')), 'cards archived')
+    return c.json({ ids })
+  })
+  app.post('/api/lists/:id/cards', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const title = strField(body, 'title', 20000)
+    if (!title?.trim()) throw badRequest('A card title is required')
+    const lines = title.split('\n').map((line) => line.trim()).filter(Boolean)
+    if (lines.length > 50) throw badRequest('Add up to 50 cards at a time')
+    const templateId = strField(body, 'templateId', 80)
+    if (templateId && lines.length === 1) {
+      const fromTemplate = createCardFromTemplate(ctx, actor, c.req.param('id'), templateId, lines[0])
+      scheduleMiroSyncFromActivity(ctx, boardIdForList(ctx, c.req.param('id')), 'card created')
+      return c.json({ cards: [fromTemplate] }, 201)
+    }
+    let index = intField(body, 'index')
+    const cards = lines.map((line) => {
+      const card = createCard(ctx, actor, c.req.param('id'), {
+        title: line,
+        index,
+        description: lines.length === 1 ? strField(body, 'description', 50000) : undefined,
+        startAt: lines.length === 1 ? nullableStr(body, 'startAt', 40) : undefined,
+        dueAt: lines.length === 1 ? nullableStr(body, 'dueAt', 40) : undefined,
+        memberIds: lines.length === 1 ? stringList(body, 'memberIds') : undefined,
+      })
+      if (index !== undefined) index += 1
+      return card
+    })
+    scheduleMiroSyncFromActivity(ctx, boardIdForList(ctx, c.req.param('id')), 'card created')
+    return c.json({ cards }, 201)
+  })
+
+  app.get('/api/cards/:id', (c) => {
+    const actor = requireActor(c)
+    return c.json(getCardDetail(ctx, actor.member, c.req.param('id')))
+  })
+  app.patch('/api/cards/:id', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const updated = updateCard(ctx, actor, c.req.param('id'), {
+        title: strField(body, 'title', 500),
+        description: strField(body, 'description', 50000),
+        dueAt: nullableStr(body, 'dueAt', 40),
+        dueComplete: boolField(body, 'dueComplete'),
+        startAt: nullableStr(body, 'startAt', 40),
+        miroUrl: nullableStr(body, 'miroUrl', 2000),
+        coverAttachmentId: nullableStr(body, 'coverAttachmentId', 80),
+        coverSize: strField(body, 'coverSize', 20) === 'compact' ? 'compact' : strField(body, 'coverSize', 20) === 'banner' ? 'banner' : undefined,
+        coverColor: nullableStr(body, 'coverColor', 20),
+        parentCardId: nullableStr(body, 'parentCardId', 80),
+        percentComplete: intField(body, 'percentComplete'),
+        isMilestone: boolField(body, 'isMilestone'),
+        timelineOrder:
+          body.timelineOrder === null
+            ? null
+            : typeof body.timelineOrder === 'number' && Number.isFinite(body.timelineOrder)
+              ? body.timelineOrder
+              : undefined,
+        autoSchedule: boolField(body, 'autoSchedule'),
+      })
+    scheduleMiroSyncFromActivity(ctx, boardIdForCard(ctx, c.req.param('id')), 'card updated')
+    return c.json(updated)
+  })
+
+  // spreadsheet / project-plan-style Timeline endpoints
+  app.post('/api/boards/:id/timeline/tasks', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const boardId = c.req.param('id')
+    const card = createTimelineTask(ctx, actor, boardId, {
+      title: strField(body, 'title', 500) ?? '',
+      listId: strField(body, 'listId', 80),
+      parentCardId: nullableStr(body, 'parentCardId', 80),
+      startAt: nullableStr(body, 'startAt', 40),
+      dueAt: nullableStr(body, 'dueAt', 40),
+      durationDays: intField(body, 'durationDays'),
+      percentComplete: intField(body, 'percentComplete'),
+      isMilestone: boolField(body, 'isMilestone'),
+      insertAfterCardId: nullableStr(body, 'insertAfterCardId', 80),
+      memberIds: Array.isArray(body.memberIds) ? body.memberIds.filter((x): x is string => typeof x === 'string') : undefined,
+    })
+    scheduleMiroSyncFromActivity(ctx, boardId, 'card created')
+    return c.json(card, 201)
+  })
+  app.get('/api/boards/:id/dependencies', (c) => {
+    const actor = requireActor(c)
+    return c.json({ dependencies: listDependencies(ctx, actor.member, c.req.param('id')) })
+  })
+  app.post('/api/boards/:id/dependencies', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const res = createDependency(ctx, actor, c.req.param('id'), {
+      predecessorCardId: strField(body, 'predecessorCardId', 80) ?? '',
+      successorCardId: strField(body, 'successorCardId', 80) ?? '',
+      depType: strField(body, 'depType', 10) as 'FS' | 'SS' | 'FF' | 'SF' | undefined,
+      lagDays: intField(body, 'lagDays'),
+      autoSchedule: boolField(body, 'autoSchedule'),
+    })
+    return c.json(res, 201)
+  })
+  app.delete('/api/boards/:id/dependencies/:depId', (c) => {
+    const actor = requireActor(c)
+    return c.json(deleteDependency(ctx, actor, c.req.param('id'), c.req.param('depId')))
+  })
+  app.put('/api/cards/:id/predecessors', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const rawList = Array.isArray(body.predecessors) ? body.predecessors : []
+    const predecessors = rawList.map((item: unknown) => {
+      const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
+      return {
+        predecessorCardId: strField(obj, 'predecessorCardId', 80) ?? '',
+        depType: strField(obj, 'depType', 10) as 'FS' | 'SS' | 'FF' | 'SF' | undefined,
+        lagDays: intField(obj, 'lagDays'),
+      }
+    })
+    return c.json(
+      replaceCardPredecessors(ctx, actor, c.req.param('id'), {
+        predecessors,
+        autoSchedule: boolField(body, 'autoSchedule'),
+      }),
+    )
+  })
+  app.post('/api/cards/:id/move', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const listId = strField(body, 'listId', 80)
+    const index = intField(body, 'index')
+    if (!listId || index === undefined || index < 0) throw badRequest('Choose a list and a position')
+    const card = moveCard(ctx, actor, c.req.param('id'), { listId, index })
+    await pushCardStatus(ctx, actor, card.id)
+    scheduleMiroSyncFromActivity(ctx, boardIdForCard(ctx, c.req.param('id')), 'card moved')
+    return c.json(card)
+  })
+  app.post('/api/cards/:id/copy', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const listId = strField(body, 'listId', 80)
+    if (!listId) throw badRequest('Choose a list')
+    const copied = copyCard(ctx, actor, c.req.param('id'), {
+        listId,
+        index: intField(body, 'index'),
+        title: strField(body, 'title', 500),
+        keepChecklists: boolField(body, 'keepChecklists'),
+        keepAttachments: boolField(body, 'keepAttachments'),
+        keepMembers: boolField(body, 'keepMembers'),
+        keepLabels: boolField(body, 'keepLabels'),
+      })
+    scheduleMiroSyncFromActivity(ctx, boardIdForCard(ctx, c.req.param('id')), 'card copied')
+    return c.json(copied, 201)
+  })
+  app.post('/api/cards/:id/archive', (c) => {
+    const actor = requireActor(c)
+    const card = setCardArchived(ctx, actor, c.req.param('id'), true)
+    scheduleMiroSyncFromActivity(ctx, boardIdForCard(ctx, c.req.param('id')), 'card archived')
+    return c.json(card)
+  })
+  app.post('/api/cards/:id/restore', (c) => {
+    const actor = requireActor(c)
+    const card = setCardArchived(ctx, actor, c.req.param('id'), false)
+    scheduleMiroSyncFromActivity(ctx, boardIdForCard(ctx, c.req.param('id')), 'card unarchived')
+    return c.json(card)
+  })
+  app.post('/api/archived-cards/restore', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const ids = stringList(body, 'ids')
+    if (!ids?.length) throw badRequest('No cards to restore')
+    const cards = restoreCards(ctx, actor, ids)
+    scheduleMiroSyncFromActivity(ctx, boardIdForCard(ctx, ids[0]), 'cards unarchived')
+    return c.json({ cards })
+  })
+  app.delete('/api/cards/:id', async (c) => {
+    const actor = requireActor(c)
+    await deleteCard(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+  app.post('/api/cards/:id/members', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const memberId = strField(body, 'memberId', 80)
+    if (!memberId) throw badRequest('Choose a person')
+    return c.json(addCardMember(ctx, actor, c.req.param('id'), memberId))
+  })
+  app.delete('/api/cards/:id/members/:memberId', (c) => {
+    const actor = requireActor(c)
+    return c.json(removeCardMember(ctx, actor, c.req.param('id'), c.req.param('memberId')))
+  })
+  app.post('/api/cards/:id/labels', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const labelId = strField(body, 'labelId', 80)
+    if (!labelId) throw badRequest('Choose a label')
+    return c.json(setCardLabel(ctx, actor, c.req.param('id'), labelId, boolField(body, 'on') !== false))
+  })
+
+  app.post('/api/cards/:id/checklists', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    return c.json(createChecklist(ctx, actor, c.req.param('id'), { title: strField(body, 'title', 200), index: intField(body, 'index') }), 201)
+  })
+  app.patch('/api/checklists/:id', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    return c.json(updateChecklist(ctx, actor, c.req.param('id'), { title: strField(body, 'title', 200), index: intField(body, 'index') }))
+  })
+  app.delete('/api/checklists/:id', (c) => {
+    const actor = requireActor(c)
+    const snapshot = deleteChecklist(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true, snapshot })
+  })
+  app.post('/api/cards/:id/checklists/restore', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    return c.json(restoreChecklist(ctx, actor, c.req.param('id'), body.snapshot ?? body), 201)
+  })
+  app.post('/api/checklists/:id/items/restore', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    return c.json(restoreCheckItem(ctx, actor, c.req.param('id'), body.snapshot ?? body), 201)
+  })
+  app.post('/api/checklists/:id/items', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const text = strField(body, 'text', 1000)
+    if (!text?.trim()) throw badRequest('Check item text is required')
+    return c.json(createCheckItem(ctx, actor, c.req.param('id'), { text, index: intField(body, 'index') }), 201)
+  })
+  app.patch('/api/check-items/:id', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    return c.json(
+      updateCheckItem(ctx, actor, c.req.param('id'), {
+        text: strField(body, 'text', 1000),
+        checked: boolField(body, 'checked'),
+        index: intField(body, 'index'),
+        checklistId: strField(body, 'checklistId', 80),
+        assigneeId: nullableStr(body, 'assigneeId', 80),
+        startAt: nullableStr(body, 'startAt', 40),
+        dueAt: nullableStr(body, 'dueAt', 40),
+      }),
+    )
+  })
+  app.delete('/api/check-items/:id', (c) => {
+    const actor = requireActor(c)
+    const snapshot = deleteCheckItem(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true, snapshot })
+  })
+
+  app.post('/api/cards/:id/comments', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const text = strField(body, 'body', 20000)
+    if (!text?.trim()) throw badRequest('Comment text is required')
+    const parentCommentId = nullableStr(body, 'parentCommentId', 80) ?? null
+    return c.json(addComment(ctx, actor, c.req.param('id'), text, parentCommentId), 201)
+  })
+  app.patch('/api/comments/:id', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const text = strField(body, 'body', 20000)
+    if (!text?.trim()) throw badRequest('Comment text is required')
+    return c.json(editComment(ctx, actor, c.req.param('id'), text))
+  })
+  app.delete('/api/comments/:id', (c) => {
+    const actor = requireActor(c)
+    deleteComment(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+
+  app.post('/api/cards/:id/attachments', async (c) => {
+    const actor = requireActor(c)
+    const max = (ctx.config.maxUploadMb + 1) * 1024 * 1024
+    const declared = Number(c.req.header('content-length') || 0)
+    if (declared > max) throw badRequest(`Files must be ${ctx.config.maxUploadMb} MB or smaller`)
+    const form = await c.req.parseBody({ all: false })
+    const file = form.file
+    if (!(file instanceof File)) throw badRequest('Choose a file to attach')
+    if (file.size > ctx.config.maxUploadMb * 1024 * 1024) throw badRequest(`Files must be ${ctx.config.maxUploadMb} MB or smaller`)
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    return c.json(await addFile(ctx, actor, c.req.param('id'), { name: file.name, bytes, claimedType: file.type }), 201)
+  })
+  app.post('/api/cards/:id/links', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const url = strField(body, 'url', 2000)
+    if (!url) throw badRequest('A link is required')
+    return c.json(addLink(ctx, actor, c.req.param('id'), { url, name: strField(body, 'name', 180) }), 201)
+  })
+  app.delete('/api/attachments/:id', (c) => {
+    const actor = requireActor(c)
+    removeAttachment(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+  app.post('/api/attachments/:id/restore', (c) => {
+    const actor = requireActor(c)
+    return c.json(restoreAttachment(ctx, actor, c.req.param('id')))
+  })
+
+  const sendOpened = async (c: import('hono').Context<AppEnv>, opened: ReturnType<typeof openAttachment>, thumb: boolean) => {
+    if (thumb && !inlineType(opened.row.mime_type)) throw new HttpError(404, 'not_found', 'No preview for this file')
+    const file = thumb
+      ? await resolveThumb(ctx, opened.row)
+      : { absolutePath: opened.absolutePath, mime: opened.row.mime_type || 'application/octet-stream', name: opened.row.name }
+    const stat = await fsp.stat(file.absolutePath)
+    const kind = thumb ? null : previewKind(opened.row.mime_type, opened.row.name)
+    const wantsDownload = c.req.query('download') === '1'
+    const wantsInline = c.req.query('inline') === '1'
+    let inline = thumb || inlineType(opened.row.mime_type)
+    let contentType = inline ? file.mime : 'application/octet-stream'
+    if (!thumb && wantsDownload) {
+      inline = false
+      contentType = 'application/octet-stream'
+    } else if (!thumb && wantsInline && kind) {
+      inline = true
+      contentType = previewContentType(kind, opened.row.mime_type, opened.row.name)
+    }
+    const headers: Record<string, string> = {
+      'content-type': contentType,
+      'content-length': String(stat.size),
+      'content-disposition': contentDisposition(inline ? 'inline' : 'attachment', file.name),
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'private, max-age=3600',
+      'accept-ranges': 'bytes',
+    }
+    // Byte ranges let the audio and video players seek inside the card viewer.
+    const range = c.req.header('range')
+    const match = range && !thumb ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null
+    if (match && (match[1] || match[2])) {
+      let start = match[1] ? Number(match[1]) : Math.max(0, stat.size - Number(match[2]))
+      let end = match[1] && match[2] ? Number(match[2]) : stat.size - 1
+      if (!match[1]) end = stat.size - 1
+      if (start >= stat.size || start > end) {
+        return c.body(null, 416, { 'content-range': `bytes */${stat.size}`, 'accept-ranges': 'bytes' })
+      }
+      end = Math.min(end, stat.size - 1)
+      headers['content-range'] = `bytes ${start}-${end}/${stat.size}`
+      headers['content-length'] = String(end - start + 1)
+      const partial = Readable.toWeb(createReadStream(file.absolutePath, { start, end })) as ReadableStream
+      return c.body(partial, 206, headers)
+    }
+    const stream = Readable.toWeb(createReadStream(file.absolutePath)) as ReadableStream
+    return c.body(stream, 200, headers)
+  }
+  const sendStored = async (c: import('hono').Context<AppEnv>, attachmentId: string, thumb: boolean) => {
+    const actor = requireActor(c)
+    return sendOpened(c, openAttachment(ctx, actor.member, attachmentId), thumb)
+  }
+  app.get('/files/:id/thumb', (c) => sendStored(c, c.req.param('id'), true))
+
+  // Document viewer: metadata for /view/attachment/:id, and a PDF rendering of office documents (.docx, .xlsx, .pptx...).
+  app.get('/api/attachments/:id', (c) => {
+    const actor = requireActor(c)
+    return c.json(attachmentInfo(ctx, actor.member, c.req.param('id')), 200, { 'cache-control': 'no-store' })
+  })
+  app.get('/files/:id/preview.pdf', async (c) => {
+    const actor = requireActor(c)
+    const opened = openAttachment(ctx, actor.member, c.req.param('id'))
+    if (!opened.row.storage_key || !isOfficeDocument(opened.row.mime_type, opened.row.name)) throw new HttpError(404, 'not_found', 'No document preview for this file')
+    const pdf = await officePdf(ctx, opened.row.storage_key, opened.absolutePath, opened.row.mime_type, opened.row.name)
+    const stat = await fsp.stat(pdf)
+    const pdfName = opened.row.name.replace(/\.[a-z0-9]{1,8}$/i, '') + '.pdf'
+    const stream = Readable.toWeb(createReadStream(pdf)) as ReadableStream
+    return c.body(stream, 200, {
+      'content-type': 'application/pdf',
+      'content-length': String(stat.size),
+      'content-disposition': contentDisposition('inline', pdfName),
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'private, max-age=3600',
+      'content-security-policy': "default-src 'none'; frame-ancestors 'self'",
+    })
+  })
+  app.get('/files/:id/:name', (c) => sendStored(c, c.req.param('id'), false))
+
+  app.get('/api/search', (c) => {
+    const actor = requireActor(c)
+    const due = c.req.query('due') ?? ''
+    const allowed = ['', 'overdue', 'soon', 'later', 'complete', 'none']
+    if (!allowed.includes(due)) throw badRequest('Unknown due filter')
+    const archived = c.req.query('archived')
+    const query: SearchQuery = {
+      text: c.req.query('q') ?? '',
+      memberId: c.req.query('member') || undefined,
+      due: due as SearchQuery['due'],
+      list: c.req.query('list') || undefined,
+      boardId: c.req.query('board') || undefined,
+      hasAttachment: c.req.query('hasAttachment') === '1' || c.req.query('hasAttachment') === 'true',
+      labelId: c.req.query('label') || undefined,
+      archived: archived === 'only' ? 'only' : archived === 'include' || archived === '1' ? 'include' : 'exclude',
+    }
+    return c.json(searchCards(ctx, actor.member, query))
+  })
+  app.get('/api/rollup', (c) => {
+    const actor = requireActor(c)
+    return c.json(rollup(ctx, actor.member, c.req.query('board') || undefined))
+  })
+  app.get('/api/notifications', (c) => {
+    const actor = requireActor(c)
+    return c.json({
+      notifications: listNotifications(ctx, actor.member.id, { unreadOnly: c.req.query('unread') === '1', limit: 50 }),
+      unread: unreadCount(ctx, actor.member.id),
+    })
+  })
+  app.post('/api/notifications/read', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const ids = body.all === true ? 'all' : stringList(body, 'ids')
+    if (!ids) throw badRequest('Say which notifications to update')
+    markRead(ctx, actor.member.id, ids, boolField(body, 'read') !== false)
+    return c.json({ unread: unreadCount(ctx, actor.member.id) })
+  })
+
+  app.post('/api/import/preview', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c, 30_000_000)
+    return c.json(previewBoardExport(ctx, actor, parseBoardExport(body)))
+  })
+  app.post('/api/import', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c, 30_000_000)
+    const wrapped = body.export && typeof body.export === 'object' && !Array.isArray(body.export)
+    const raw = wrapped ? body.export : body
+    const members = wrapped && body.members && typeof body.members === 'object' && !Array.isArray(body.members) ? body.members : undefined
+    const memberMap: Record<string, string> = {}
+    if (members) {
+      for (const [key, value] of Object.entries(members as Record<string, unknown>)) {
+        if (typeof value === 'string') memberMap[key] = value.slice(0, 80)
+      }
+    }
+    const visibility = wrapped ? (body.visibility === 'private' || body.visibility === 'workspace' ? body.visibility : undefined) : undefined
+    const result = importBoardExport(ctx, actor, parseBoardExport(raw), {
+      title: wrapped && typeof body.title === 'string' ? body.title : undefined,
+      visibility,
+      members: members ? memberMap : undefined,
+    })
+    return c.json(result, 201)
+  })
+
+  app.post('/api/cards/:id/relations', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const cardId = strField(body, 'cardId', 200)
+    if (!cardId) throw badRequest('Choose a card to link')
+    return c.json(addCardLink(ctx, actor, c.req.param('id'), cardId), 201)
+  })
+  app.delete('/api/relations/:id', (c) => {
+    const actor = requireActor(c)
+    removeCardLink(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+  app.post('/api/cards/:id/template', (c) => {
+    const actor = requireActor(c)
+    return c.json(saveCardTemplate(ctx, actor, c.req.param('id')), 201)
+  })
+
+  app.post('/api/jira/webhook', async (c) => {
+    const secret = c.req.header('x-waypoint-jira-secret')
+    let payload: unknown = {}
+    try {
+      payload = await c.req.json()
+    } catch {
+      payload = {}
+    }
+    return c.json(await applyJiraWebhook(ctx, secret, payload))
+  })
+  app.post('/api/jira/test', async (c) => {
+    requireActor(c)
+    return c.json(await testJira(ctx))
+  })
+  app.get('/api/jira/projects', async (c) => {
+    requireActor(c)
+    return c.json({ projects: await jiraProjects(ctx) })
+  })
+  app.get('/api/jira/projects/:key/types', async (c) => {
+    requireActor(c)
+    return c.json({ types: await jiraIssueTypes(ctx, c.req.param('key')) })
+  })
+  app.post('/api/jira/import', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    return c.json(
+      await importJira(ctx, actor, {
+        boardId: strField(body, 'boardId', 80),
+        projectKey: strField(body, 'projectKey', 20),
+        jql: strField(body, 'jql', 500),
+        title: strField(body, 'title', 200),
+      }),
+      201,
+    )
+  })
+  app.patch('/api/boards/:id/jira', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const rawMap = body.statusMap
+    let statusMap: Record<string, string> | undefined
+    if (rawMap !== undefined) {
+      if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) throw badRequest('statusMap must be an object')
+      statusMap = {}
+      for (const [key, value] of Object.entries(rawMap as Record<string, unknown>)) {
+        if (typeof value === 'string') statusMap[key] = value
+      }
+    }
+    return c.json(
+      saveBoardJira(ctx, actor, c.req.param('id'), {
+        projectKey: nullableStr(body, 'projectKey', 20) === undefined ? undefined : nullableStr(body, 'projectKey', 20),
+        jql: nullableStr(body, 'jql', 500) === undefined ? undefined : nullableStr(body, 'jql', 500),
+        syncEnabled: boolField(body, 'syncEnabled'),
+        statusMap,
+      }),
+    )
+  })
+  app.post('/api/cards/:id/jira', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const projectKey = strField(body, 'projectKey', 20)
+    const issueType = strField(body, 'issueType', 80)
+    if (projectKey && issueType) return c.json(await createJiraIssue(ctx, actor, c.req.param('id'), { projectKey, issueType }), 201)
+    const key = strField(body, 'key', 200)
+    if (!key) throw badRequest('Give an issue key or a project and issue type')
+    return c.json(await linkJiraIssue(ctx, actor, c.req.param('id'), key), 201)
+  })
+  app.post('/api/cards/:id/jira/refresh', async (c) => {
+    const actor = requireActor(c)
+    return c.json({ links: await refreshJiraLinks(ctx, actor, c.req.param('id')) })
+  })
+  app.delete('/api/jira-links/:id', (c) => {
+    const actor = requireActor(c)
+    unlinkJira(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+
+  app.get('/api/events', (c) => {
+    const actor = requireActor(c)
+    return streamSSE(c, async (stream) => {
+      const queue: string[] = []
+      let pumping = false
+      let closed = false
+      const pump = async () => {
+        if (pumping) return
+        pumping = true
+        try {
+          while (queue.length && !stream.aborted) await stream.writeSSE({ data: queue.shift()! })
+        } catch {
+          closed = true
+        } finally {
+          pumping = false
+        }
+      }
+      const unsubscribe = ctx.bus.subscribe((event) => {
+        if (event.type === 'notification' && event.memberId !== actor.member.id) return
+        queue.push(JSON.stringify({ type: event.type, boardId: event.boardId ?? null, cardId: event.cardId ?? null, clientId: event.clientId ?? null, ...(event.type === 'miro-sync' ? { miroSync: event.miroSync ?? null } : {}), ...(event.type === 'ai_pm_update' ? { job: event.aiPmJob ?? null } : {}), ...(event.type === 'notification' ? { notificationId: event.notificationId ?? null, reason: event.notificationReason ?? null } : {}) }))
+        if (queue.length > 100) queue.shift()
+        void pump()
+      })
+      stream.onAbort(() => {
+        closed = true
+        unsubscribe()
+      })
+      await stream.writeSSE({ event: 'hello', data: '{}' })
+      while (!closed && !stream.aborted) {
+        await stream.sleep(15000)
+        if (stream.aborted || closed) break
+        try {
+          await stream.writeSSE({ event: 'ping', data: '{}' })
+        } catch {
+          break
+        }
+      }
+      unsubscribe()
+    })
+  })
+
+  // ---- Read-only board embeds (Miro iframe). The token, not the site password, is the credential here.
+  // Nothing under /embed reads the session cookie, so it works inside third-party iframes with cookies blocked.
+  const embedToken = (c: import('hono').Context<AppEnv>): string | undefined =>
+    c.req.header('x-embed-token')?.trim() || c.req.query('token') || undefined
+  const embedNoStore = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }
+
+  app.get('/embed/board/:boardId', (c) => {
+    try {
+      resolveEmbedBoard(ctx, embedToken(c), c.req.param('boardId'))
+    } catch (err) {
+      if (err instanceof HttpError) return embedDeniedPage(c, err.status === 401 ? 401 : 403, err.message)
+      throw err
+    }
+    return embedIndexResponse(c, ctx)
+  })
+  app.get('/embed/api/boards/:boardId', (c) => {
+    const board = resolveEmbedBoard(ctx, embedToken(c), c.req.param('boardId'))
+    return c.json(embedBoard(ctx, board), 200, embedNoStore)
+  })
+  app.get('/embed/api/boards/:boardId/cards/:cardId', (c) => {
+    const board = resolveEmbedBoard(ctx, embedToken(c), c.req.param('boardId'))
+    return c.json(embedCard(ctx, board, c.req.param('cardId')), 200, embedNoStore)
+  })
+  app.get('/embed/api/boards/:boardId/background', async (c) => {
+    const board = resolveEmbedBoard(ctx, embedToken(c), c.req.param('boardId'))
+    const opened = openEmbedBackground(ctx, board)
+    const data = await fsp.readFile(opened.absolutePath)
+    return c.body(data, 200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' })
+  })
+  app.get('/embed/api/boards/:boardId/avatars/:id', async (c) => {
+    resolveEmbedBoard(ctx, embedToken(c), c.req.param('boardId'))
+    const opened = openAvatar(ctx, c.req.param('id'))
+    const data = await fsp.readFile(opened.absolutePath)
+    return c.body(data, 200, { 'content-type': opened.mime, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' })
+  })
+
+  app.get('/embed/api/boards/:boardId/files/:id/thumb', (c) => {
+    const board = resolveEmbedBoard(ctx, embedToken(c), c.req.param('boardId'))
+    return sendOpened(c, openEmbedFile(ctx, board, c.req.param('id')), true)
+  })
+  app.get('/embed/api/boards/:boardId/files/:id/:name', (c) => {
+    const board = resolveEmbedBoard(ctx, embedToken(c), c.req.param('boardId'))
+    return sendOpened(c, openEmbedFile(ctx, board, c.req.param('id')), false)
+  })
+
+  app.notFound((c) => {
+    const rel = relativePath(c.req.path, ctx.config.basePath)
+    if (rel.startsWith('/api') || rel.startsWith('/files') || rel.startsWith('/embed/api')) return c.json({ error: 'not_found', message: 'Nothing there' }, 404)
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.json({ error: 'not_found', message: 'Nothing there' }, 404)
+    return indexResponse(c, ctx)
+  })
+
+  app.get('/*', async (c, next) => {
+    const rel = relativePath(c.req.path, ctx.config.basePath)
+    if (rel.startsWith('/api') || rel.startsWith('/files') || rel.startsWith('/embed/api') || rel === '/login' || rel === '/healthz' || rel === '/logout') return next()
+    if (rel === '/manifest.webmanifest') return manifestResponse(c)
+    if (rel.startsWith('/branding/')) {
+      let name = ''
+      try {
+        name = decodeURIComponent(rel.slice('/branding/'.length))
+      } catch {
+        return c.text('Not found', 404)
+      }
+      const brandFile = brandingFile(name)
+      if (!brandFile) return c.text('Not found', 404)
+      return sendPublicFile(c, brandFile, rel)
+    }
+    const brand = currentBranding().branding
+    if (brand.faviconUrl && (rel === '/favicon.svg' || rel === '/favicon.ico' || rel === '/favicon-32x32.png' || rel === '/apple-touch-icon.png')) {
+      const icon = brandingFile(decodeURIComponent(brand.faviconUrl.slice('branding/'.length)))
+      if (icon) return sendPublicFile(c, icon, '/' + icon)
+    }
+    const file = resolvePublicFile(ctx.config.publicDir, rel)
+    if (file) return sendPublicFile(c, file, rel)
+    if (rel.includes('.')) return c.text('Not found', 404)
+    return indexResponse(c, ctx)
+  })
+
+  if (ctx.config.basePath === '/') return app
+  const prefix = ctx.config.basePath.replace(/\/$/, '')
+  const outer = new Hono()
+  outer.route(prefix, app)
+  outer.all('*', (c) => c.text('Not found', 404))
+  return outer
+}

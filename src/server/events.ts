@@ -1,0 +1,40 @@
+import { EventEmitter } from 'node:events'
+
+export interface BusEvent {
+  type: 'board' | 'boards' | 'notification' | 'members' | 'miro-sync' | 'ai_pm_update'
+  boardId?: string
+  cardId?: string
+  /** Target member for notification events. */
+  memberId?: string
+  /** The browser tab that caused the change, so it can skip its own echo. */
+  clientId?: string | null
+  /** Miro sync status, sent with 'miro-sync' events. */
+  miroSync?: unknown
+  /** AI Project Builder job snapshot, sent with 'ai_pm_update' events. */
+  aiPmJob?: unknown
+  /** The notification that was just created, sent with 'notification' events. */
+  notificationId?: string
+  /** 'created' when a new notification arrived, 'read' when read state changed. */
+  notificationReason?: 'created' | 'read'
+}
+
+export class EventBus {
+  private emitter = new EventEmitter()
+
+  constructor() {
+    this.emitter.setMaxListeners(0)
+  }
+
+  publish(event: BusEvent): void {
+    this.emitter.emit('event', event)
+  }
+
+  subscribe(fn: (event: BusEvent) => void): () => void {
+    this.emitter.on('event', fn)
+    return () => this.emitter.off('event', fn)
+  }
+
+  listenerCount(): number {
+    return this.emitter.listenerCount('event')
+  }
+}

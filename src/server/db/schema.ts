@@ -1,0 +1,526 @@
+import type { Db } from './sqlite'
+
+/** Ordered schema migrations. Never edit a shipped migration; append a new one. */
+const MIGRATIONS: string[] = [
+  `
+  CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+  CREATE TABLE workspaces (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE members (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    username TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    initials TEXT NOT NULL,
+    email TEXT,
+    color TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+    external_id TEXT,
+    source_id TEXT,
+    deactivated_at TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE (workspace_id, username)
+  );
+  CREATE UNIQUE INDEX members_external ON members(workspace_id, external_id) WHERE external_id IS NOT NULL;
+
+  CREATE TABLE boards (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    visibility TEXT NOT NULL CHECK (visibility IN ('private', 'workspace')),
+    color TEXT NOT NULL DEFAULT 'teal',
+    miro_url TEXT,
+    is_template INTEGER NOT NULL DEFAULT 0,
+    next_card_number INTEGER NOT NULL DEFAULT 1,
+    source_id TEXT,
+    source_short_link TEXT,
+    source_url TEXT,
+    created_by TEXT REFERENCES members(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    activity_at TEXT NOT NULL,
+    archived_at TEXT
+  );
+  CREATE INDEX boards_workspace ON boards(workspace_id);
+
+  CREATE TABLE board_members (
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    member_id TEXT NOT NULL REFERENCES members(id),
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (board_id, member_id)
+  );
+  CREATE INDEX board_members_member ON board_members(member_id);
+
+  CREATE TABLE board_stars (
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    member_id TEXT NOT NULL REFERENCES members(id),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (board_id, member_id)
+  );
+
+  CREATE TABLE lists (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    position REAL NOT NULL,
+    source_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    archived_at TEXT
+  );
+  CREATE INDEX lists_board ON lists(board_id, position);
+
+  CREATE TABLE labels (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    name TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL,
+    source_id TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX labels_board ON labels(board_id);
+
+  CREATE TABLE cards (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    position REAL NOT NULL,
+    due_at TEXT,
+    due_complete INTEGER NOT NULL DEFAULT 0,
+    start_at TEXT,
+    cover_attachment_id TEXT,
+    cover_cleared INTEGER NOT NULL DEFAULT 0,
+    miro_url TEXT,
+    source_id TEXT,
+    source_short_link TEXT,
+    created_by TEXT REFERENCES members(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    archived_at TEXT
+  );
+  CREATE INDEX cards_list ON cards(list_id, position);
+  CREATE INDEX cards_board ON cards(board_id);
+  CREATE UNIQUE INDEX cards_board_number ON cards(board_id, number);
+  CREATE INDEX cards_due ON cards(due_at) WHERE due_at IS NOT NULL;
+
+  CREATE TABLE card_members (
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    member_id TEXT NOT NULL REFERENCES members(id),
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (card_id, member_id)
+  );
+  CREATE INDEX card_members_member ON card_members(member_id);
+
+  CREATE TABLE card_labels (
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    label_id TEXT NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
+    PRIMARY KEY (card_id, label_id)
+  );
+
+  CREATE TABLE checklists (
+    id TEXT PRIMARY KEY,
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    position REAL NOT NULL,
+    source_id TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX checklists_card ON checklists(card_id, position);
+
+  CREATE TABLE check_items (
+    id TEXT PRIMARY KEY,
+    checklist_id TEXT NOT NULL REFERENCES checklists(id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    checked INTEGER NOT NULL DEFAULT 0,
+    position REAL NOT NULL,
+    checked_at TEXT,
+    checked_by TEXT REFERENCES members(id),
+    source_id TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX check_items_checklist ON check_items(checklist_id, position);
+
+  CREATE TABLE comments (
+    id TEXT PRIMARY KEY,
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    member_id TEXT REFERENCES members(id),
+    author_name TEXT,
+    body TEXT NOT NULL,
+    source_id TEXT,
+    created_at TEXT NOT NULL,
+    edited_at TEXT
+  );
+  CREATE INDEX comments_card ON comments(card_id, created_at);
+
+  CREATE TABLE attachments (
+    id TEXT PRIMARY KEY,
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('file', 'link')),
+    name TEXT NOT NULL,
+    url TEXT,
+    storage_key TEXT,
+    thumb_key TEXT,
+    mime_type TEXT,
+    size INTEGER,
+    width INTEGER,
+    height INTEGER,
+    external INTEGER NOT NULL DEFAULT 0,
+    source_id TEXT,
+    created_by TEXT REFERENCES members(id),
+    created_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX attachments_card ON attachments(card_id, created_at);
+  CREATE INDEX attachments_storage ON attachments(storage_key) WHERE storage_key IS NOT NULL;
+
+  CREATE TABLE activity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    card_id TEXT,
+    member_id TEXT,
+    actor_name TEXT,
+    type TEXT NOT NULL,
+    data TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX activity_board ON activity(board_id, id);
+  CREATE INDEX activity_card ON activity(card_id, id);
+
+  CREATE TABLE notifications (
+    id TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL REFERENCES members(id),
+    type TEXT NOT NULL,
+    board_id TEXT,
+    card_id TEXT,
+    actor_id TEXT,
+    data TEXT NOT NULL DEFAULT '{}',
+    dedupe_key TEXT,
+    created_at TEXT NOT NULL,
+    read_at TEXT
+  );
+  CREATE INDEX notifications_member ON notifications(member_id, created_at);
+  CREATE UNIQUE INDEX notifications_dedupe ON notifications(member_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
+
+  CREATE TABLE sessions (
+    id TEXT PRIMARY KEY,
+    member_id TEXT REFERENCES members(id),
+    fingerprint TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    user_agent TEXT,
+    ip TEXT
+  );
+  CREATE INDEX sessions_expires ON sessions(expires_at);
+  `,
+  `
+  ALTER TABLE boards ADD COLUMN background_color TEXT;
+  ALTER TABLE boards ADD COLUMN background_key TEXT;
+  ALTER TABLE boards ADD COLUMN background_fit TEXT NOT NULL DEFAULT 'cover';
+
+  ALTER TABLE lists ADD COLUMN color TEXT;
+  ALTER TABLE lists ADD COLUMN collapsed INTEGER NOT NULL DEFAULT 0;
+
+  ALTER TABLE cards ADD COLUMN cover_size TEXT NOT NULL DEFAULT 'banner';
+  ALTER TABLE cards ADD COLUMN cover_color TEXT;
+
+  ALTER TABLE check_items ADD COLUMN assignee_id TEXT;
+  ALTER TABLE check_items ADD COLUMN due_at TEXT;
+  CREATE INDEX check_items_due ON check_items(due_at) WHERE due_at IS NOT NULL;
+
+  CREATE TABLE card_links (
+    id TEXT PRIMARY KEY,
+    from_card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    to_card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    created_by TEXT REFERENCES members(id),
+    created_at TEXT NOT NULL,
+    CHECK (from_card_id <> to_card_id)
+  );
+  CREATE UNIQUE INDEX card_links_pair ON card_links(from_card_id, to_card_id);
+  CREATE INDEX card_links_to ON card_links(to_card_id);
+
+  CREATE TABLE card_templates (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    payload TEXT NOT NULL DEFAULT '{}',
+    created_by TEXT REFERENCES members(id),
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX card_templates_board ON card_templates(board_id, created_at);
+
+  CREATE TABLE jira_links (
+    id TEXT PRIMARY KEY,
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    issue_key TEXT NOT NULL,
+    issue_id TEXT,
+    summary TEXT,
+    status_name TEXT,
+    status_category TEXT,
+    assignee_name TEXT,
+    due_at TEXT,
+    priority TEXT,
+    issue_url TEXT,
+    fetched_at TEXT,
+    created_by TEXT REFERENCES members(id),
+    created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX jira_links_card_key ON jira_links(card_id, issue_key);
+  CREATE INDEX jira_links_key ON jira_links(issue_key);
+
+  CREATE TABLE board_jira (
+    board_id TEXT PRIMARY KEY REFERENCES boards(id) ON DELETE CASCADE,
+    project_key TEXT,
+    jql TEXT,
+    sync_enabled INTEGER NOT NULL DEFAULT 0,
+    status_map TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL
+  );
+  `,
+  `
+  -- Board admins. Every board must have at least one active board admin.
+  -- 1. A board with no active admin: promote its creator if the creator is still on the board.
+  UPDATE board_members SET role = 'admin'
+   WHERE (board_id, member_id) IN (
+     SELECT b.id, b.created_by FROM boards b
+      WHERE b.created_by IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM board_members x JOIN members m ON m.id = x.member_id
+                         WHERE x.board_id = b.id AND x.role = 'admin' AND m.deactivated_at IS NULL)
+        AND EXISTS (SELECT 1 FROM members cm WHERE cm.id = b.created_by AND cm.deactivated_at IS NULL));
+  -- 2. Still none: promote the earliest-added active member.
+  UPDATE board_members SET role = 'admin'
+   WHERE rowid IN (
+     SELECT (SELECT bm.rowid FROM board_members bm JOIN members m ON m.id = bm.member_id
+              WHERE bm.board_id = b.id AND m.deactivated_at IS NULL ORDER BY bm.added_at, bm.rowid LIMIT 1)
+       FROM boards b
+      WHERE NOT EXISTS (SELECT 1 FROM board_members x JOIN members m ON m.id = x.member_id
+                         WHERE x.board_id = b.id AND x.role = 'admin' AND m.deactivated_at IS NULL));
+  -- 3. Still none (nobody on the board): add the first active workspace admin as board admin.
+  INSERT OR IGNORE INTO board_members (board_id, member_id, role, added_at)
+  SELECT b.id,
+         (SELECT m.id FROM members m WHERE m.workspace_id = b.workspace_id AND m.role = 'admin' AND m.deactivated_at IS NULL ORDER BY m.created_at, m.id LIMIT 1),
+         'admin',
+         strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    FROM boards b
+   WHERE NOT EXISTS (SELECT 1 FROM board_members x JOIN members m ON m.id = x.member_id
+                      WHERE x.board_id = b.id AND x.role = 'admin' AND m.deactivated_at IS NULL)
+     AND (SELECT m.id FROM members m WHERE m.workspace_id = b.workspace_id AND m.role = 'admin' AND m.deactivated_at IS NULL LIMIT 1) IS NOT NULL;
+  `,
+  `
+  -- Miro embed: a per-board, revocable, read-only embed token. NULL means embedding is off for that board.
+  ALTER TABLE boards ADD COLUMN embed_token TEXT;
+  CREATE UNIQUE INDEX idx_boards_embed_token ON boards (embed_token) WHERE embed_token IS NOT NULL;
+  `,
+  `
+  -- Admin Console (migration 5).
+  -- members: add observer role, account status (active / suspended), updated_at, unique email per workspace.
+  -- SQLite cannot alter a CHECK constraint, so the table is rebuilt (runs with foreign keys off; see migrate()).
+  CREATE TABLE members_new (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    username TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    initials TEXT NOT NULL,
+    email TEXT,
+    color TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member', 'observer')),
+    external_id TEXT,
+    source_id TEXT,
+    deactivated_at TEXT,
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
+    updated_at TEXT,
+    UNIQUE (workspace_id, username)
+  );
+  INSERT INTO members_new (id, workspace_id, username, display_name, initials, email, color, role, external_id, source_id,
+                           deactivated_at, created_at, status, updated_at)
+  SELECT id, workspace_id, username, display_name, initials, NULLIF(lower(trim(email)), ''), color, role, external_id, source_id,
+         deactivated_at, created_at, CASE WHEN deactivated_at IS NULL THEN 'active' ELSE 'suspended' END, created_at
+    FROM members;
+  DROP TABLE members;
+  ALTER TABLE members_new RENAME TO members;
+  CREATE UNIQUE INDEX members_external ON members(workspace_id, external_id) WHERE external_id IS NOT NULL;
+  -- Keep only the first copy of any duplicate email before making email unique.
+  UPDATE members SET email = NULL
+   WHERE email IS NOT NULL AND EXISTS (SELECT 1 FROM members o WHERE o.workspace_id = members.workspace_id
+                                         AND o.email = members.email AND o.rowid < members.rowid);
+  CREATE UNIQUE INDEX members_email ON members(workspace_id, email) WHERE email IS NOT NULL;
+
+  -- board_members: add the observer (read-only) board role.
+  CREATE TABLE board_members_new (
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    member_id TEXT NOT NULL REFERENCES members(id),
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member', 'observer')),
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (board_id, member_id)
+  );
+  INSERT INTO board_members_new (board_id, member_id, role, added_at) SELECT board_id, member_id, role, added_at FROM board_members;
+  DROP TABLE board_members;
+  ALTER TABLE board_members_new RENAME TO board_members;
+  CREATE INDEX board_members_member ON board_members(member_id);
+
+  -- Lightweight audit trail of Admin Console user-management actions.
+  CREATE TABLE admin_audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id TEXT NOT NULL,
+    actor_id TEXT,
+    actor_name TEXT,
+    action TEXT NOT NULL,
+    target_id TEXT,
+    target_name TEXT,
+    summary TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX admin_audit_log_ws ON admin_audit_log(workspace_id, id);
+  `,
+  `
+  -- Board theme (migration 6): 'default' keeps the default look; other values name a built-in, instance, or custom theme.
+  ALTER TABLE boards ADD COLUMN theme TEXT NOT NULL DEFAULT 'default';
+  `,
+  `
+  -- Multi-user accounts and admin invites (migration 7).
+  ALTER TABLE members ADD COLUMN password_hash TEXT;
+  ALTER TABLE members ADD COLUMN password_updated_at TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS members_email_nocase ON members(workspace_id, lower(email)) WHERE email IS NOT NULL;
+
+  CREATE TABLE invites (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    email TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member', 'observer')),
+    token_hash TEXT NOT NULL UNIQUE,
+    invited_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    accepted_at TEXT,
+    accepted_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    revoked_at TEXT
+  );
+  CREATE INDEX invites_ws ON invites(workspace_id, created_at DESC);
+  CREATE INDEX invites_email ON invites(workspace_id, email);
+  `,
+  `
+  -- Feedback (migration 8): feature requests and bug reports from signed-in users.
+  CREATE TABLE feedback (
+    id TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL REFERENCES members(id),
+    kind TEXT NOT NULL CHECK (kind IN ('bug', 'feature')),
+    title TEXT NOT NULL,
+    details TEXT NOT NULL,
+    page_path TEXT,
+    board_id TEXT,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'reviewed', 'done', 'declined')),
+    admin_note TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX feedback_member ON feedback(member_id, created_at DESC);
+  CREATE INDEX feedback_status ON feedback(status, created_at DESC);
+  `,
+  `
+  -- Task start dates for calendar, timeline, and Gantt spans (migration 9).
+  ALTER TABLE check_items ADD COLUMN start_at TEXT;
+  CREATE INDEX check_items_start ON check_items(start_at) WHERE start_at IS NOT NULL;
+  `,
+  `
+  -- Profile pictures (migration 10): storage key of the member's uploaded avatar, under data/avatars.
+  ALTER TABLE members ADD COLUMN avatar_key TEXT;
+  `,
+  `
+  -- Board thumbnails (migration 11): storage key of the board's Home page photo, under data/board-thumbnails.
+  ALTER TABLE boards ADD COLUMN thumbnail_key TEXT;
+  `,
+  `
+  -- Custom themes (migration 12): user-designed named palettes. Boards select one as theme 'custom:<id>'.
+  CREATE TABLE custom_themes (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    tokens_json TEXT NOT NULL,
+    created_by TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  `,
+  `
+  -- Original profile pictures (migration 13): the uncropped photo and the saved crop settings,
+  -- so "Adjust picture" can reopen the full photo and undo earlier zoom and pan.
+  ALTER TABLE members ADD COLUMN avatar_original_key TEXT;
+  ALTER TABLE members ADD COLUMN avatar_crop_json TEXT;
+  `,
+  `
+  -- Threaded comment replies (migration 14): a reply points at the top-level comment it answers.
+  -- Deleting that comment clears the link, so its replies stay and simply become top-level comments.
+  ALTER TABLE comments ADD COLUMN parent_comment_id TEXT REFERENCES comments(id) ON DELETE SET NULL;
+  CREATE INDEX comments_parent ON comments(card_id, parent_comment_id);
+  `,
+  `
+  -- Project management timeline fields & task dependencies (migration 15).
+  ALTER TABLE cards ADD COLUMN parent_card_id TEXT REFERENCES cards(id) ON DELETE SET NULL;
+  ALTER TABLE cards ADD COLUMN percent_complete INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE cards ADD COLUMN is_milestone INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE cards ADD COLUMN timeline_order REAL;
+  CREATE INDEX cards_parent ON cards(board_id, parent_card_id);
+
+  CREATE TABLE card_dependencies (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    predecessor_card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    successor_card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    dep_type TEXT NOT NULL DEFAULT 'FS' CHECK (dep_type IN ('FS', 'SS', 'FF', 'SF')),
+    lag_days INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    UNIQUE (predecessor_card_id, successor_card_id)
+  );
+  CREATE INDEX card_dependencies_board ON card_dependencies(board_id);
+  CREATE INDEX card_dependencies_pred ON card_dependencies(predecessor_card_id);
+  CREATE INDEX card_dependencies_succ ON card_dependencies(successor_card_id);
+  `,
+]
+
+/** Migrations (0-based index) that rebuild tables and must run with foreign keys switched off. */
+const FOREIGN_KEYS_OFF = new Set([4])
+
+/** First-party migration text, so tests can build a version-1 database and upgrade it. */
+export function migrationSource(version: number): string {
+  const sql = MIGRATIONS[version]
+  if (!sql) throw new Error(`Unknown migration ${version}`)
+  return sql
+}
+
+export function migrate(db: Db): number {
+  db.exec('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)')
+  const row = db.get<{ version: number }>('SELECT version FROM schema_version LIMIT 1')
+  let current = row?.version ?? 0
+  if (!row) db.run('INSERT INTO schema_version (version) VALUES (0)')
+  while (current < MIGRATIONS.length) {
+    const sql = MIGRATIONS[current]
+    const fkOff = FOREIGN_KEYS_OFF.has(current)
+    if (fkOff) db.exec('PRAGMA foreign_keys = OFF')
+    try {
+      db.tx(() => {
+        db.exec(sql)
+        if (fkOff) {
+          const broken = db.all('PRAGMA foreign_key_check')
+          if (broken.length) throw new Error(`Migration ${current + 1} left ${broken.length} broken foreign keys`)
+        }
+        db.run('UPDATE schema_version SET version = ?', [current + 1])
+      })
+    } finally {
+      if (fkOff) db.exec('PRAGMA foreign_keys = ON')
+    }
+    current++
+  }
+  return current
+}

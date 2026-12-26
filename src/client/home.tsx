@@ -1,0 +1,452 @@
+import { themeTileBar } from '../shared/branding'
+import { useEffect, useState } from 'react'
+
+import { BOARD_COLOR_KEYS, BOARD_COLORS, BOARD_THEMES, boardHex } from '../shared/palette'
+import { ThemePicker } from './themePicker'
+import { ThemeDesigner } from './themeDesigner'
+import type { CustomTheme, ThemeTokens } from '../shared/customTheme'
+import type { BoardSummary, Member, RollupResponse, Visibility } from '../shared/types'
+import { api, asset } from './api'
+import { boardPath, go } from './route'
+import { useStore } from './store'
+import { Avatar, Dialog, memberById, messageOf } from './ui'
+
+export function HomePage() {
+  const session = useStore((s) => s.session)
+  const boards = useStore((s) => s.boards)
+  const loadBoards = useStore((s) => s.loadBoards)
+  const showToast = useStore((s) => s.showToast)
+  const [creating, setCreating] = useState(false)
+  const [archivedOpen, setArchivedOpen] = useState(false)
+  const [rollup, setRollup] = useState<RollupResponse | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    void loadBoards().catch((err) => setError(messageOf(err)))
+    void api<RollupResponse>('api/rollup')
+      .then(setRollup)
+      .catch(() => setRollup(null))
+  }, [loadBoards])
+
+  const visible = boards.filter((board) => !board.archivedAt)
+  const archived = boards.filter((board) => board.archivedAt).sort((a, b) => a.title.localeCompare(b.title))
+  const templates = visible.filter((board) => board.isTemplate)
+  const programs = visible.filter((board) => !board.isTemplate).sort((a, b) => Number(b.starred) - Number(a.starred) || a.title.localeCompare(b.title))
+  const members = session?.members ?? []
+
+  return (
+    <div className="home">
+      <header className="home-head">
+        <div>
+          <h1>{session?.workspace.name ?? 'Workspace'}</h1>
+          <p>Boards for the programs in flight. Open one, or start from the stage template.</p>
+        </div>
+        <button type="button" className="primary" onClick={() => setCreating(true)}>
+          New board
+        </button>
+      </header>
+      {error && <p className="banner bad">{error}</p>}
+      {programs.length === 0 && !error && (
+        <div className="empty">
+          <p>No boards yet. A new board can start with Assumptions and Requirements, Collateral, To Do, WIP, Ready for Review, and Done.</p>
+        </div>
+      )}
+      <div className="board-grid">
+        {programs.map((board) => (
+          <Tile key={board.id} board={board} members={members} />
+        ))}
+      </div>
+      {templates.length > 0 && (
+        <>
+          <h2 className="section-title">Templates</h2>
+          <div className="board-grid">
+            {templates.map((board) => (
+              <Tile key={board.id} board={board} members={members} />
+            ))}
+          </div>
+        </>
+      )}
+      <div className="split" style={{ marginTop: 18 }}>
+        <h2 className="section-title" style={{ margin: 0 }}>
+          Across the pipeline
+        </h2>
+      </div>
+      {rollup && (
+        <div className="pipeline">
+          {rollup.columns.map((column) => (
+            <section key={column.stage} className={`pipe-col stage-${column.stage}`}>
+              <h3>
+                {column.title} <span className="muted">{column.total}</span>
+              </h3>
+              {column.cards.slice(0, 5).map((item) => (
+                <a key={item.card.id} className="pipe-card" href={boardPath(item.card.boardId, `/c/${item.card.id}`)} onClick={(event) => { event.preventDefault(); go(boardPath(item.card.boardId, `/c/${item.card.id}`)) }}>
+                  <strong>{item.card.title}</strong>
+                  <small>
+                    {item.boardTitle} · {item.listTitle}
+                  </small>
+                </a>
+              ))}
+              {column.total > column.cards.length && <p className="muted">+{column.total - column.cards.length} more</p>}
+              {column.total === 0 && <p className="muted">Nothing in this stage.</p>}
+            </section>
+          ))}
+        </div>
+      )}
+      <section className="archived-boards">
+        <button
+          type="button"
+          className="archived-boards-toggle"
+          aria-expanded={archivedOpen}
+          aria-controls="archived-boards-panel"
+          onClick={() => setArchivedOpen((value) => !value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && archivedOpen) setArchivedOpen(false)
+          }}
+        >
+          <span className={archivedOpen ? 'archived-caret open' : 'archived-caret'} aria-hidden="true">▸</span>
+          Archived boards ({archived.length})
+        </button>
+        {archivedOpen && (
+          <div id="archived-boards-panel" className="archived-boards-panel">
+            {archived.length === 0 ? (
+              <p className="muted archived-empty">No archived boards.</p>
+            ) : (
+              <ul className="archived-list">
+                {archived.map((board) => (
+                  <ArchivedRow key={board.id} board={board} />
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+      {creating && (
+        <NewBoard
+          templates={templates}
+          onClose={() => setCreating(false)}
+          onCreated={async (board) => {
+            setCreating(false)
+            await loadBoards()
+            showToast({ text: `Created “${board.title}”` })
+            go(boardPath(board.id))
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function tilePreview(theme: string, customThemes: CustomTheme[], thumbnailTokens?: ThemeTokens | null, backgroundTokens?: ThemeTokens | null): { bg: string; list: string; accent: string } | null {
+  const built = BOARD_THEMES[theme]
+  if (built) return built.preview
+  if (theme === 'thumbnail') return thumbnailTokens ? { bg: thumbnailTokens.bg, list: thumbnailTokens.list, accent: thumbnailTokens.accent } : null
+  if (theme === 'background') return backgroundTokens ? { bg: backgroundTokens.bg, list: backgroundTokens.list, accent: backgroundTokens.accent } : null
+  const custom = customThemes.find((t) => t.key === theme)
+  return custom ? { bg: custom.tokens.bg, list: custom.tokens.list, accent: custom.tokens.accent } : null
+}
+
+function Tile({ board, members }: { board: BoardSummary; members: Member[] }) {
+  const customThemes = useStore((s) => s.customThemes)
+  const people = board.memberIds.map((id) => memberById(members, id)).filter((person) => person != null).slice(0, 4)
+  return (
+    <a
+      className="board-tile"
+      href={boardPath(board.id)}
+      style={{ ['--board' as string]: boardHex(board.color) }}
+      onClick={(event) => {
+        event.preventDefault()
+        go(boardPath(board.id))
+      }}
+    >
+      <div
+        className="tile-bar"
+        style={
+          themeTileBar(board.theme)
+            ? { background: themeTileBar(board.theme)! }
+            : board.theme && board.theme !== 'default' && tilePreview(board.theme, customThemes, board.thumbnailThemeTokens, board.backgroundThemeTokens)
+            ? {
+                background: `linear-gradient(90deg, ${tilePreview(board.theme, customThemes, board.thumbnailThemeTokens, board.backgroundThemeTokens)!.bg} 0 40%, ${tilePreview(board.theme, customThemes, board.thumbnailThemeTokens, board.backgroundThemeTokens)!.list} 40% 70%, ${tilePreview(board.theme, customThemes, board.thumbnailThemeTokens, board.backgroundThemeTokens)!.accent} 70% 100%)`,
+              }
+            : undefined
+        }
+      />
+      <TileThumb board={board} />
+      <div className="tile-body">
+        <h2>
+          {board.starred ? '★ ' : ''}
+          {board.title}
+        </h2>
+        <p className="muted" style={{ margin: 0 }}>
+          {board.visibility === 'private' ? 'Private' : 'Workspace'}
+          {board.isTemplate ? ' · template' : ''}
+          {board.archivedAt ? ' · archived' : ` · ${board.stats.open} open`}
+          {board.stats.overdue > 0 ? ` · ${board.stats.overdue} overdue` : ''}
+        </p>
+        <div className="meter" aria-hidden="true">
+          {board.stats.lists.map((list) => (
+            <span key={list.id} className={`stage-${list.stage ?? 'other'}`} style={{ flex: Math.max(list.count, 0.2), background: 'var(--stage)' }} />
+          ))}
+        </div>
+        <div className="avatar-stack">
+          {people.map((person) => (
+            <Avatar key={person.id} person={person} size={24} />
+          ))}
+        </div>
+      </div>
+    </a>
+  )
+}
+
+/** One archived board in the Home page "Archived boards" dropdown: open it, restore it, or (admins) delete it. */
+function ArchivedRow({ board }: { board: BoardSummary }) {
+  const loadBoards = useStore((s) => s.loadBoards)
+  const showToast = useStore((s) => s.showToast)
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+      await loadBoards()
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="archived-row">
+      <a
+        className="archived-row-main"
+        href={boardPath(board.id)}
+        onClick={(event) => {
+          event.preventDefault()
+          go(boardPath(board.id))
+        }}
+      >
+        <span className="archived-swatch" style={{ background: boardHex(board.color) }} aria-hidden="true" />
+        <span className="archived-row-text">
+          <strong>{board.title}</strong>
+          <small className="muted">
+            {board.visibility === 'private' ? 'Private' : 'Workspace'}
+            {board.isTemplate ? ' · template' : ''}
+            {board.archivedAt ? ' · archived ' + new Date(board.archivedAt).toLocaleDateString() : ''}
+          </small>
+        </span>
+      </a>
+      <div className="archived-row-actions">
+        {confirming ? (
+          <>
+            <span className="archived-confirm">Delete “{board.title}” and everything on it forever?</span>
+            <button
+              type="button"
+              className="danger-btn"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await api('api/boards/' + board.id, { method: 'DELETE' })
+                  showToast({ text: 'Deleted “' + board.title + '”' })
+                })
+              }
+            >
+              Yes, delete it forever
+            </button>
+            <button type="button" className="ghost" disabled={busy} onClick={() => setConfirming(false)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="ghost" onClick={() => go(boardPath(board.id))}>
+              Open
+            </button>
+            {board.canAdmin && (
+              <button
+                type="button"
+                className="ghost"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await api('api/boards/' + board.id + '/restore', { method: 'POST' })
+                    showToast({ text: 'Restored “' + board.title + '”' })
+                  })
+                }
+              >
+                Restore
+              </button>
+            )}
+            {board.canAdmin && (
+              <button type="button" className="danger-btn" disabled={busy} onClick={() => setConfirming(true)}>
+                Delete…
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {error && <p className="banner bad archived-row-error">{error}</p>}
+    </li>
+  )
+}
+
+function NewBoard({
+  templates,
+  onClose,
+  onCreated,
+}: {
+  templates: BoardSummary[]
+  onClose: () => void
+  onCreated: (board: BoardSummary) => void
+}) {
+  const [title, setTitle] = useState('')
+  const [template, setTemplate] = useState('standard')
+  const [sidelined, setSidelined] = useState(false)
+  const [visibility, setVisibility] = useState<Visibility>('workspace')
+  const [color, setColor] = useState('teal')
+  const [theme, setTheme] = useState('default')
+  const [designing, setDesigning] = useState(false)
+  const customThemes = useStore((s) => s.customThemes)
+  const loadBoards = useStore((s) => s.loadBoards)
+  const [miroUrl, setMiroUrl] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit() {
+    setBusy(true)
+    setError('')
+    try {
+      const board = await api<BoardSummary>('api/boards', {
+        method: 'POST',
+        body: JSON.stringify({
+          title,
+          template,
+          includeSidelined: sidelined,
+          visibility,
+          color,
+          theme,
+          miroUrl: miroUrl.trim() || null,
+        }),
+      })
+      onCreated(board)
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog title="New board" onClose={onClose}>
+      <label className="field">
+        <span className="field-label">Title</span>
+        <input value={title} autoFocus onChange={(event) => setTitle(event.target.value)} placeholder="Program name" />
+      </label>
+      <label className="field">
+        <span className="field-label">Start from</span>
+        <select value={template} onChange={(event) => setTemplate(event.target.value)}>
+          <option value="standard">Stage lists</option>
+          <option value="blank">Empty board</option>
+          {templates.map((item) => (
+            <option key={item.id} value={item.id}>
+              Copy “{item.title}”
+            </option>
+          ))}
+        </select>
+      </label>
+      {template === 'standard' && (
+        <label className="check">
+          <input type="checkbox" checked={sidelined} onChange={(event) => setSidelined(event.target.checked)} />
+          Include a Sidelined list
+        </label>
+      )}
+      <label className="field">
+        <span className="field-label">Who can see it</span>
+        <select value={visibility} onChange={(event) => setVisibility(event.target.value as Visibility)}>
+          <option value="workspace">Everyone in the workspace</option>
+          <option value="private">Only people added to the board</option>
+        </select>
+      </label>
+      <div className="field">
+        <span className="field-label">Theme</span>
+        <ThemePicker
+          value={theme}
+          onPick={(key) => setTheme(key)}
+          label="Board theme"
+          customThemes={customThemes}
+          onDesign={() => setDesigning(true)}
+        />
+        {designing && (
+          <ThemeDesigner
+            editing={null}
+            startFrom={theme}
+            canApply
+            onClose={() => setDesigning(false)}
+            onSaved={async (saved, apply) => {
+              await loadBoards()
+              if (apply) setTheme(saved.key)
+            }}
+          />
+        )}
+        <span className="muted">
+          Chosen theme: {BOARD_THEMES[theme]?.name ?? (theme === 'thumbnail' ? 'Match thumbnail' : theme === 'background' ? 'Match background' : customThemes.find((t) => t.key === theme)?.name) ?? BOARD_THEMES.default.name}. You can change it later in Board settings.
+        </span>
+      </div>
+      <div className="field">
+        <span className="field-label">Accent</span>
+        <div className="colors">
+          {BOARD_COLOR_KEYS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={key === color ? 'swatch on' : 'swatch'}
+              style={{ background: BOARD_COLORS[key].hex }}
+              aria-label={BOARD_COLORS[key].name}
+              onClick={() => setColor(key)}
+            />
+          ))}
+        </div>
+      </div>
+      <label className="field">
+        <span className="field-label">Miro board link, optional</span>
+        <input value={miroUrl} onChange={(event) => setMiroUrl(event.target.value)} placeholder="https://miro.com/app/board/…" />
+      </label>
+      {error && <p className="banner bad">{error}</p>}
+      <div className="row">
+        <button type="button" className="primary" disabled={busy || !title.trim()} onClick={() => void submit()}>
+          Create board
+        </button>
+        <button type="button" className="ghost" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+
+/** True for a linked external thumbnail (https://... or http://...), which is loaded directly rather than through the app. */
+function isExternalThumb(url: string | null | undefined): boolean {
+  return !!url && /^https?:\/\//i.test(url)
+}
+
+/** Home tile photo: the board thumbnail (uploaded or linked) if set, otherwise the board's cover image. */
+function TileThumb({ board }: { board: BoardSummary }) {
+  const [thumbFailed, setThumbFailed] = useState(false)
+  useEffect(() => setThumbFailed(false), [board.thumbnailUrl])
+  if (board.thumbnailUrl && !thumbFailed) {
+    const external = isExternalThumb(board.thumbnailUrl)
+    return (
+      <img
+        className="tile-cover tile-thumb"
+        src={asset(board.thumbnailUrl)}
+        alt=""
+        draggable={false}
+        referrerPolicy={external ? 'no-referrer' : undefined}
+        onError={() => setThumbFailed(true)}
+      />
+    )
+  }
+  return board.coverUrl ? <img className="tile-cover" src={asset(board.coverUrl)} alt="" draggable={false} /> : null
+}

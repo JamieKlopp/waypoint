@@ -1,0 +1,175 @@
+import type { Role, Visibility } from '../../shared/types'
+
+export interface MemberRow {
+  id: string
+  workspace_id: string
+  username: string
+  display_name: string
+  initials: string
+  email: string | null
+  color: string
+  role: Role
+  external_id: string | null
+  source_id: string | null
+  deactivated_at: string | null
+  created_at: string
+  status: 'active' | 'suspended'
+  updated_at: string | null
+  password_hash?: string | null
+  password_updated_at?: string | null
+  avatar_key?: string | null
+  avatar_original_key?: string | null
+  avatar_crop_json?: string | null
+}
+
+export interface InviteRow {
+  id: string
+  workspace_id: string
+  email: string
+  role: Role
+  token_hash: string
+  invited_by: string | null
+  created_at: string
+  expires_at: string
+  accepted_at: string | null
+  accepted_by: string | null
+  revoked_at: string | null
+}
+
+export interface BoardRow {
+  id: string
+  workspace_id: string
+  title: string
+  description: string
+  visibility: Visibility
+  color: string
+  miro_url: string | null
+  is_template: number
+  next_card_number: number
+  source_id: string | null
+  source_short_link: string | null
+  source_url: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+  activity_at: string
+  archived_at: string | null
+  background_color: string | null
+  background_key: string | null
+  background_fit: string
+  embed_token?: string | null
+  theme?: string | null
+  thumbnail_key?: string | null
+}
+
+export interface ListRow {
+  id: string
+  board_id: string
+  title: string
+  position: number
+  source_id: string | null
+  created_at: string
+  updated_at: string
+  archived_at: string | null
+  color: string | null
+  collapsed: number
+}
+
+export interface CardRow {
+  id: string
+  board_id: string
+  list_id: string
+  number: number
+  title: string
+  description: string
+  position: number
+  due_at: string | null
+  due_complete: number
+  start_at: string | null
+  cover_attachment_id: string | null
+  cover_cleared: number
+  miro_url: string | null
+  source_id: string | null
+  source_short_link: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+  archived_at: string | null
+  cover_size: string
+  cover_color: string | null
+  parent_card_id?: string | null
+  percent_complete?: number
+  is_milestone?: number
+  timeline_order?: number | null
+}
+
+export interface CardDependencyRow {
+  id: string
+  board_id: string
+  predecessor_card_id: string
+  successor_card_id: string
+  dep_type: 'FS' | 'SS' | 'FF' | 'SF'
+  lag_days: number
+  created_at: string
+}
+
+export interface AttachmentRow {
+  id: string
+  card_id: string
+  kind: 'file' | 'link'
+  name: string
+  url: string | null
+  storage_key: string | null
+  thumb_key: string | null
+  mime_type: string | null
+  size: number | null
+  width: number | null
+  height: number | null
+  external: number
+  source_id: string | null
+  created_by: string | null
+  created_at: string
+  deleted_at: string | null
+}
+
+export interface ChecklistRow {
+  id: string
+  card_id: string
+  title: string
+  position: number
+  source_id: string | null
+  created_at: string
+}
+
+export interface CheckItemRow {
+  id: string
+  checklist_id: string
+  text: string
+  checked: number
+  position: number
+  checked_at: string | null
+  checked_by: string | null
+  source_id: string | null
+  created_at: string
+  assignee_id: string | null
+  start_at?: string | null
+  due_at: string | null
+}
+
+export interface CommentRow {
+  id: string
+  card_id: string
+  member_id: string | null
+  author_name: string | null
+  body: string
+  source_id: string | null
+  created_at: string
+  edited_at: string | null
+  /** Top-level comment this one replies to (migration 14); null for top-level comments. */
+  parent_comment_id?: string | null
+}
+
+export interface Actor {
+  member: MemberRow
+  clientId: string | null
+}

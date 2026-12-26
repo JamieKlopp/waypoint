@@ -1,0 +1,9 @@
+node_modules
+dist
+data
+.git
+e2e/output
+.env
+*.log
+coverage
+theme-pack

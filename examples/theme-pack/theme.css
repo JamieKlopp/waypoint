@@ -1,0 +1,7 @@
+/* Example instance theme. Selectors use the theme key from theme-pack.json. */
+.board-page.theme-brand {
+  --board: #0f766e;
+}
+.board-page.theme-brand:not(.has-bg) {
+  background: #d1fae5;
+}

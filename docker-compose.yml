@@ -1,0 +1,28 @@
+services:
+  waypoint:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      WAYPOINT_PASSWORD: ${WAYPOINT_PASSWORD:?Set WAYPOINT_PASSWORD}
+      WAYPOINT_DATA_DIR: /data
+      WAYPOINT_SEED: ${WAYPOINT_SEED:-sample}
+      WAYPOINT_WORKSPACE_NAME: ${WAYPOINT_WORKSPACE_NAME:-Waypoint Workspace}
+      WAYPOINT_APP_NAME: ${WAYPOINT_APP_NAME:-Waypoint}
+      WAYPOINT_APP_TAGLINE: ${WAYPOINT_APP_TAGLINE:-}
+      # To use a theme pack, mount it and point WAYPOINT_THEME_PACK at the JSON file:
+      # WAYPOINT_THEME_PACK: /theme-pack/theme-pack.json
+      WAYPOINT_AI_WEBHOOK_URL: ${WAYPOINT_AI_WEBHOOK_URL:-}
+      WAYPOINT_AI_WEBHOOK_SECRET: ${WAYPOINT_AI_WEBHOOK_SECRET:-}
+      WAYPOINT_FEEDBACK_WEBHOOK_URL: ${WAYPOINT_FEEDBACK_WEBHOOK_URL:-}
+      WAYPOINT_FEEDBACK_WEBHOOK_SECRET: ${WAYPOINT_FEEDBACK_WEBHOOK_SECRET:-}
+      WAYPOINT_SYNC_WEBHOOK_URL: ${WAYPOINT_SYNC_WEBHOOK_URL:-}
+      WAYPOINT_SYNC_WEBHOOK_SECRET: ${WAYPOINT_SYNC_WEBHOOK_SECRET:-}
+      WAYPOINT_SYNC_BOARD_IDS: ${WAYPOINT_SYNC_BOARD_IDS:-}
+    volumes:
+      - waypoint-data:/data
+      # - ./theme-pack:/theme-pack:ro
+    restart: unless-stopped
+
+volumes:
+  waypoint-data:

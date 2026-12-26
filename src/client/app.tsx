@@ -1,0 +1,528 @@
+import { getBranding } from '../shared/branding'
+const appName = () => getBranding().appName
+import { boardThemeAttr, customThemeDark, customThemeKind, customThemeStyle, resolveBoardTheme } from './customThemeView'
+import { isCustomThemeKey } from '../shared/customTheme'
+import type { CSSProperties } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { Notification } from '../shared/types'
+import { api, href } from './api'
+import { ago } from './format'
+import { BoardPage } from './board'
+import { HomePage } from './home'
+import { ImportPage } from './import'
+import { PeoplePage } from './people'
+import { ProfilePage } from './profile'
+import { boardPath, go, useRoute } from './route'
+import { SearchPage } from './search'
+import { JiraPage } from './jira'
+import { AdminPage } from './admin'
+import { ChangePasswordDialog, InviteAcceptPage, PeopleInvitesDialog } from './invites'
+import { useStore } from './store'
+import { Avatar, Menu, MenuItem, messageOf } from './ui'
+import { WaypointLogotype } from './logotype'
+import { boardTheme } from '../shared/palette'
+import { FeedbackDialog } from './feedback'
+import { AttachmentPage } from './attachmentPage'
+import { BellIcon, NotificationBubbles } from './notificationBubbleView'
+import { NOTIFICATIONS_OPEN_EVENT, badgeText } from './notificationBubbles'
+
+export function App() {
+  const route = useRoute()
+  const status = useStore((s) => s.status)
+  const error = useStore((s) => s.error)
+  const loadSession = useStore((s) => s.loadSession)
+  useEffect(() => {
+    if (route.name === 'invite') return
+    void loadSession()
+    const onLost = () => void loadSession()
+    window.addEventListener('waypoint-unauthorized', onLost)
+    return () => window.removeEventListener('waypoint-unauthorized', onLost)
+  }, [loadSession, route.name])
+
+  if (route.name === 'invite') return <InviteAcceptPage token={route.token} />
+  if (route.name === 'attachment' && status === 'ready') return <AttachmentPage attachmentId={route.attachmentId} />
+  if (status === 'loading') return <Splash label={"Opening " + appName()} />
+  if (status === 'error') return <Gate title={appName() + " is not reachable"} body={error} />
+  if (status === 'signed-out') return <Login />
+  if (status === 'identity') return <Rebind />
+  return <Shell />
+}
+
+function Splash({ label }: { label: string }) {
+  return (
+    <div className="gate">
+      <WaypointLogotype variant="stacked" tone="light" className="gate-logotype" />
+      <div className="gate-card">
+        <h1 className="sr-only">{appName()}</h1>
+        <p>{label}…</p>
+      </div>
+    </div>
+  )
+}
+
+function Gate({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="gate">
+      <WaypointLogotype variant="stacked" tone="light" className="gate-logotype" />
+      <div className="gate-card">
+        <h1>{title}</h1>
+        <p>{body}</p>
+      </div>
+    </div>
+  )
+}
+
+// The last person who signed in on this browser, so the sign-in form is one password away.
+const LAST_USER_KEY = 'waypoint.lastUser'
+export function rememberUser(username: string | null | undefined) {
+  try {
+    if (username) localStorage.setItem(LAST_USER_KEY, username)
+  } catch {
+    /* private mode */
+  }
+}
+function rememberedUser(): string {
+  try {
+    return localStorage.getItem(LAST_USER_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+// A site session without a person (an old sign-in, or the person was suspended). Re-use the
+// person remembered on this browser; otherwise go back to the sign-in form, which names the
+// person together with the password. The picker only appears before the first person exists.
+function Rebind() {
+  const session = useStore((s) => s.session)
+  const loadSession = useStore((s) => s.loadSession)
+  const people = session?.members.filter((member) => !member.deactivated) ?? []
+  const firstRun = !!session && people.length === 0
+  useEffect(() => {
+    if (!session || firstRun) return
+    const last = rememberedUser().toLowerCase()
+    const match = people.find((member) => member.username.toLowerCase() === last)
+    void (async () => {
+      try {
+        if (match) await api('api/session/identity', { method: 'POST', body: JSON.stringify({ memberId: match.id }) })
+        else await api('logout', { method: 'POST' })
+      } catch {
+        await api('logout', { method: 'POST' }).catch(() => undefined)
+      }
+      await loadSession()
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, firstRun])
+  if (firstRun) return <Identity />
+  return <Splash label="Signing you in" />
+}
+
+function Login() {
+  const [user, setUser] = useState(rememberedUser)
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const loadSession = useStore((s) => s.loadSession)
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const res = await api<{ ok: boolean; me: { username: string } | null }>('login', {
+        method: 'POST',
+        body: JSON.stringify({ password, user: user.trim() }),
+      })
+      rememberUser(res?.me?.username)
+      await loadSession()
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="gate">
+      <WaypointLogotype variant="stacked" tone="light" className="gate-logotype" />
+      <form className="gate-card" onSubmit={submit}>
+        <h1 className="sr-only">{appName()}</h1>
+        <p>A quiet board for the work in front of you. Sign in to go straight to your boards.</p>
+        <label className="field">
+          <span className="field-label">Name or email</span>
+          <input
+            name="username"
+            value={user}
+            onChange={(event) => setUser(event.target.value)}
+            autoComplete="username"
+            autoFocus={!user}
+            placeholder="e.g. avery.chen"
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">Password</span>
+          <input type="password" name="password" autoFocus={!!user} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+        </label>
+        {error && <p className="banner bad">{error}</p>}
+        <button className="primary" type="submit" disabled={busy || !password}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function Identity() {
+  const session = useStore((s) => s.session)
+  const loadSession = useStore((s) => s.loadSession)
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  const people = session?.members.filter((member) => !member.deactivated) ?? []
+  async function choose(body: Record<string, string>) {
+    setError('')
+    try {
+      await api('api/session/identity', { method: 'POST', body: JSON.stringify(body) })
+      await loadSession()
+    } catch (err) {
+      setError(messageOf(err))
+    }
+  }
+  return (
+    <div className="gate">
+      <WaypointLogotype variant="stacked" tone="light" className="gate-logotype" />
+      <div className="gate-card">
+        <h1>Who is working?</h1>
+        <p>
+          The site password is the gate. The name you pick is what assignments, comments, and the activity log will show.
+          {session?.authMode === 'password' ? ' Anyone with the password can switch names later.' : ''}
+        </p>
+        <div className="person-grid">
+          {people.map((member) => (
+            <button key={member.id} type="button" className="person-button" onClick={() => void choose({ memberId: member.id })}>
+              <Avatar person={member} />
+              <span>
+                <strong>{member.displayName}</strong>
+                <span className="muted"> · @{member.username}</span>
+                {member.role === 'admin' && <span className="muted"> · admin</span>}
+              </span>
+            </button>
+          ))}
+        </div>
+        {session?.allowSelfSignup && (
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (name.trim()) void choose({ displayName: name.trim() })
+            }}
+          >
+            <label className="field">
+              <span className="field-label">{people.length ? 'Or add yourself' : 'Add the first person'}</span>
+              <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" />
+            </label>
+            <button className="primary" type="submit" disabled={!name.trim()}>
+              {people.length ? 'Join the workspace' : 'Create the workspace'}
+            </button>
+          </form>
+        )}
+        {error && <p className="banner bad">{error}</p>}
+      </div>
+    </div>
+  )
+}
+
+function Shell() {
+  const route = useRoute()
+  const session = useStore((s) => s.session)
+  const snapshot = useStore((s) => s.snapshot)
+  const toast = useStore((s) => s.toast)
+  const showToast = useStore((s) => s.showToast)
+  const loadSession = useStore((s) => s.loadSession)
+  const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+  const [switching, setSwitching] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
+  const [managingInvites, setManagingInvites] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  useEffect(() => {
+    const title =
+      route.name === 'board' && snapshot?.board.id === route.boardId ? `${appName()} · ${snapshot.board.title}` : appName()
+    document.title = title
+  }, [route, snapshot])
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => showToast(null), toast.undo ? 8000 : 4200)
+    return () => window.clearTimeout(timer)
+  }, [toast, showToast])
+
+  const me = session?.me
+  // Board themes also restyle the top bar, which sits outside the board page.
+  const shellCustom =
+    route.name === 'board' && snapshot?.board.id === route.boardId
+      ? resolveBoardTheme(snapshot.board.theme, snapshot.customThemes, snapshot.board.thumbnailThemeTokens, snapshot.board.backgroundThemeTokens)
+      : null
+  const shellRaw = route.name === 'board' && snapshot?.board.id === route.boardId ? boardTheme(snapshot.board.theme) : 'default'
+  const shellTheme = boardThemeAttr(shellRaw, shellCustom, shellRaw)
+  return (
+    <div
+      className="app"
+      data-theme={shellTheme}
+      data-theme-dark={customThemeDark(shellCustom)}
+      data-theme-kind={customThemeKind(shellCustom)}
+      style={customThemeStyle(shellCustom) as CSSProperties}
+    >
+      <header className="topbar">
+        <a className="brand" href={href('')} onClick={(event) => { event.preventDefault(); go('') }}>
+          <WaypointLogotype tone="light" randomSpin />
+        </a>
+        <nav className="top-nav">
+          <a href="/" aria-current={route.name === 'home' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go('') }}>
+            Boards
+          </a>
+          <a href="/search" aria-current={route.name === 'search' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go('search') }}>
+            Search
+          </a>
+          {me?.role === 'admin' && (
+            <a href="/admin" className="top-admin" aria-current={route.name === 'admin' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go('admin') }}>
+              Admin
+            </a>
+          )}
+        </nav>
+        <form
+          className="top-search"
+          onSubmit={(event) => {
+            event.preventDefault()
+            go(`search?q=${encodeURIComponent(query.trim())}`)
+          }}
+        >
+          <input
+            ref={searchRef}
+            aria-label="Search cards"
+            placeholder="Search cards"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <button
+            type="button"
+            className="icon-btn top-search-go"
+            aria-label="Search"
+            title="Search"
+            onMouseDown={(event) => {
+              // Keep focus where it is so the click can tell whether the user was typing in the box.
+              event.preventDefault()
+            }}
+            onClick={() => {
+              const input = searchRef.current
+              // On phones the search box is hidden, so this button opens the Search page.
+              if (!input || input.offsetParent === null) {
+                go(query.trim() ? `search?q=${encodeURIComponent(query.trim())}` : 'search')
+                return
+              }
+              // Not typing in the box yet: put the cursor there.
+              if (document.activeElement !== input) {
+                input.focus()
+                return
+              }
+              // Already in the box with text: act like Enter.
+              if (query.trim()) go(`search?q=${encodeURIComponent(query.trim())}`)
+            }}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="M15.5 15.5 21 21" />
+            </svg>
+          </button>
+          <button type="button" className="top-feedback" onClick={() => setFeedbackOpen(true)} aria-haspopup="dialog" title="Feedback, Requests, and Bug Report Form">
+            <span aria-hidden="true" className="top-feedback-icon">✎</span>
+            <span>Feedback</span>
+          </button>
+          <Notifications />
+          {me && (
+            <Menu align="right" label={<Avatar person={me} />}>
+              <div className="menu-note">
+                Working as {me.displayName}
+                <div className="muted">@{me.username}</div>
+              </div>
+              <MenuItem onClick={() => go('profile')}>Profile</MenuItem>
+              <MenuItem onClick={() => go('people')}>People</MenuItem>
+              {me.role === 'admin' && <MenuItem onClick={() => setManagingInvites(true)}>People &amp; Invites</MenuItem>}
+              {me.role === 'admin' && <MenuItem onClick={() => go('admin')}>Admin Console</MenuItem>}
+              <MenuItem onClick={() => go('import')}>Import a board</MenuItem>
+              {session?.jira && me.role === 'admin' && <MenuItem onClick={() => go('jira')}>Jira</MenuItem>}
+              {session?.authMode === 'password' && (
+                <MenuItem onClick={() => setChangingPassword(true)}>
+                  {me.hasPassword ? 'Change password' : 'Set personal password'}
+                </MenuItem>
+              )}
+              {session?.authMode === 'password' && me.role === 'admin' && (
+                <MenuItem onClick={() => setSwitching(true)}>Switch person</MenuItem>
+              )}
+              {session?.authMode === 'password' && (
+                <MenuItem
+                  onClick={() => {
+                    void api('logout', { method: 'POST' }).then(() => loadSession())
+                  }}
+                >
+                  Sign out
+                </MenuItem>
+              )}
+            </Menu>
+          )}
+        </form>
+      </header>
+      <main className="main">
+        {route.name === 'home' && <HomePage />}
+        {route.name === 'search' && <SearchPage />}
+        {route.name === 'people' && <PeoplePage />}
+        {route.name === 'profile' && <ProfilePage />}
+        {route.name === 'import' && <ImportPage />}
+        {route.name === 'jira' && <JiraPage />}
+        {route.name === 'admin' && <AdminPage />}
+        {route.name === 'board' && <BoardPage boardId={route.boardId} view={route.view} cardId={route.cardId} />}
+      </main>
+      {switching && session?.authMode === 'password' && me?.role === 'admin' && (
+        <SwitchPerson
+          onClose={() => setSwitching(false)}
+          onPick={async (memberId) => {
+            const next = await api<{ me: { username: string } | null }>('api/session/identity', { method: 'POST', body: JSON.stringify({ memberId }) })
+            rememberUser(next?.me?.username)
+            setSwitching(false)
+            await loadSession()
+          }}
+        />
+      )}
+      {changingPassword && session?.authMode === 'password' && me && (
+        <ChangePasswordDialog
+          hasPassword={!!me.hasPassword}
+          onClose={() => setChangingPassword(false)}
+          onSaved={async () => {
+            await loadSession()
+            showToast({ text: 'Password updated' })
+          }}
+        />
+      )}
+      {managingInvites && me?.role === 'admin' && (
+        <PeopleInvitesDialog onClose={() => setManagingInvites(false)} />
+      )}
+      {feedbackOpen && me && <FeedbackDialog isAdmin={me.role === 'admin'} onClose={() => setFeedbackOpen(false)} />}
+      {toast && (
+        <div className="toast" role="status">
+          <span>{toast.text}</span>
+          {toast.undo && (
+            <button
+              type="button"
+              onClick={() => {
+                const undo = toast.undo
+                showToast(null)
+                void undo?.().catch((err) => showToast({ text: messageOf(err) }))
+              }}
+            >
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+
+  }
+
+function SwitchPerson({ onClose, onPick }: { onClose: () => void; onPick: (id: string) => Promise<void> }) {
+  const people = useStore((s) => s.session?.members.filter((member) => !member.deactivated) ?? [])
+  const me = useStore((s) => s.session?.me?.id)
+  return (
+    <div className="backdrop" onMouseDown={onClose}>
+      <div className="dialog" role="dialog" aria-label="Switch person" onMouseDown={(event) => event.stopPropagation()}>
+        <header className="dialog-head">
+          <h2>Switch person</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">×</button>
+        </header>
+        <div className="dialog-body">
+          <p className="muted">The site password still protects the workspace. This only changes the name on new activity.</p>
+          <div className="person-grid">
+            {people.map((member) => (
+              <button key={member.id} type="button" className="person-button" onClick={() => void onPick(member.id)}>
+                <Avatar person={member} />
+                <span>
+                  {member.displayName}
+                  {member.id === me ? <span className="muted"> · current</span> : null}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Notifications() {
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const notifications = useStore((s) => s.notifications)
+  const unread = useStore((s) => s.session?.unreadNotifications ?? 0)
+  const loadNotifications = useStore((s) => s.loadNotifications)
+  const loadSession = useStore((s) => s.loadSession)
+  async function open(note: Notification) {
+    await api('api/notifications/read', { method: 'POST', body: JSON.stringify({ ids: [note.id] }) })
+    await Promise.all([loadNotifications(), loadSession()])
+    if (note.boardId && note.cardId) go(boardPath(note.boardId, `/c/${encodeURIComponent(note.cardId)}`))
+    else if (note.boardId) go(boardPath(note.boardId))
+  }
+  const badge = badgeText(unread)
+  return (
+    <div className="notif-anchor" ref={wrapRef}>
+    <Menu
+      align="right"
+      buttonClass="icon-btn notif-bell-btn"
+      onOpenChange={(open) => {
+        if (open) window.dispatchEvent(new CustomEvent(NOTIFICATIONS_OPEN_EVENT))
+      }}
+      label={
+        <span className="notif-bell" aria-label={unread ? '`${unread} unread notifications`' : 'Notifications'} title="Notifications">
+          <BellIcon />
+          {badge && (
+            <span className="notif-badge" aria-hidden="true" data-notif-badge="">
+              {badge}
+            </span>
+          )}
+        </span>
+      }
+    >
+      <div className="split" style={{ padding: '4px 8px' }}>
+        <strong>Notifications</strong>
+        {unread > 0 && (
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => {
+              void api('api/notifications/read', { method: 'POST', body: JSON.stringify({ all: true }) }).then(() =>
+                Promise.all([loadNotifications(), loadSession()]),
+              )
+            }}
+          >
+            Mark all read
+          </button>
+        )}
+      </div>
+      <div className="note-list">
+        {notifications.length === 0 && <p className="menu-note">Nothing waiting.</p>}
+        {notifications.map((note) => (
+          <button key={note.id} type="button" className={note.readAt ? 'note' : 'note unread'} onClick={() => void open(note)}>
+            <div>{noteLabel(note)}</div>
+            <div className="muted">{ago(note.createdAt)}</div>
+          </button>
+        ))}
+      </div>
+    </Menu>
+    <NotificationBubbles anchorRef={wrapRef} />
+    </div>
+  )
+}
+
+function noteLabel(note: Notification): string {
+  const title = note.data.cardTitle || 'a card'
+  if (note.type === 'mention') return `You were mentioned on “${title}”`
+  const item = note.data.item
+  if (note.type === 'assigned') return item ? `You were assigned “${item}” on “${title}”` : `You were assigned to “${title}”`
+  if (note.type === 'due_soon') return item ? `“${item}” on “${title}” is due soon` : `“${title}” is due soon`
+  if (note.type === 'overdue') return item ? `“${item}” on “${title}” is overdue` : `“${title}” is overdue`
+  return `New comment on “${title}”`
+}
+
