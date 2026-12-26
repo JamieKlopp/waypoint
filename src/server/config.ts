@@ -96,7 +96,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     host: env.WAYPOINT_HOST ?? '0.0.0.0',
     port: num(env.WAYPOINT_PORT ?? env.PORT, 3000),
     dataDir,
-    dbPath: path.join(dataDir, 'waypoint.db'),
+    // WAYPOINT_DB_PATH lets an existing install keep its database file name. Relative paths resolve inside the data directory.
+    dbPath: env.WAYPOINT_DB_PATH?.trim() ? path.resolve(dataDir, env.WAYPOINT_DB_PATH.trim()) : path.join(dataDir, 'waypoint.db'),
     uploadsDir: path.join(dataDir, 'uploads'),
     publicDir: path.resolve(env.WAYPOINT_PUBLIC_DIR ?? path.join(process.cwd(), 'dist', 'public')),
     basePath: normalizeBasePath(env.WAYPOINT_BASE_PATH),

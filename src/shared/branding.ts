@@ -6,6 +6,7 @@
  * This module is shared by the server (which loads the pack from disk) and the browser (which receives
  * the resolved branding from GET /api/branding before the app renders).
  */
+import { SURFACE_SWATCHES } from './color'
 import { BOARD_COLORS, BOARD_THEMES, BOARD_THEME_KEYS, LABEL_COLORS, THEME_CANVAS_COLORS, type BoardThemeInfo } from './palette'
 import { THEME_PRESET_TOKENS, THEME_TOKEN_KEYS, type ThemeTokens } from './customTheme'
 
@@ -42,6 +43,8 @@ export interface Branding {
   backgroundSwatches: BrandSwatch[]
   backgroundSwatchesLabel: string
   listSwatchNames: Record<string, string>
+  /** Swatches offered for list colors, board backgrounds, and color covers. Empty keeps Waypoint's built-in set. */
+  surfaceSwatches: string[]
 }
 
 export const DEFAULT_BRANDING: Branding = {
@@ -59,12 +62,14 @@ export const DEFAULT_BRANDING: Branding = {
   backgroundSwatches: [],
   backgroundSwatchesLabel: 'Brand backgrounds',
   listSwatchNames: {},
+  surfaceSwatches: [],
 }
 
 let current: Branding = { ...DEFAULT_BRANDING }
 const fallbackCanvasByTheme = new Map<string, string>()
 const tileBarByTheme = new Map<string, string>()
 const instanceThemeKeys = new Set<string>()
+const DEFAULT_SURFACE_SWATCHES = [...SURFACE_SWATCHES]
 
 export function getBranding(): Branding {
   return current
@@ -118,6 +123,8 @@ export function applyBranding(next: Branding, palette?: { boardColors?: Record<s
       if (BOARD_COLORS[key] && isHex(value?.hex)) BOARD_COLORS[key] = { name: String(value.name ?? BOARD_COLORS[key].name), hex: value.hex.toLowerCase() }
     }
   }
+  const swatches = (next.surfaceSwatches ?? []).filter(isHex).map((h) => h.toLowerCase())
+  SURFACE_SWATCHES.splice(0, SURFACE_SWATCHES.length, ...(swatches.length ? swatches : DEFAULT_SURFACE_SWATCHES))
   if (palette?.labelColors) {
     for (const [key, value] of Object.entries(palette.labelColors)) {
       if (LABEL_COLORS[key] && isHex(value?.hex)) LABEL_COLORS[key] = { name: String(value.name ?? LABEL_COLORS[key].name), hex: value.hex.toLowerCase() }

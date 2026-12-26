@@ -98,6 +98,18 @@ export function signAiPmWebhookPayload(
   }
 }
 
+export const DEFAULT_AI_WEBHOOK_SIGNATURE_HEADER = 'X-Waypoint-Signature'
+
+/**
+ * Name of the signature header sent with AI Project Builder webhook calls.
+ * WAYPOINT_AI_WEBHOOK_SIGNATURE_HEADER overrides the default "X-Waypoint-Signature" so an install
+ * whose receiver expects a different header name can keep it. Invalid names fall back to the default.
+ */
+export function aiPmSignatureHeaderName(env: NodeJS.ProcessEnv = process.env): string {
+  const raw = (env.WAYPOINT_AI_WEBHOOK_SIGNATURE_HEADER ?? '').trim()
+  return /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$/.test(raw) ? raw : DEFAULT_AI_WEBHOOK_SIGNATURE_HEADER
+}
+
 export function resolveAiPmWebhookConfig(env: NodeJS.ProcessEnv = process.env): { url: string; secret: string } | null {
   if (env.WAYPOINT_AI_WEBHOOK_DISABLED === '1') return null
   const secret = (env.WAYPOINT_AI_WEBHOOK_SECRET ?? '').trim()
@@ -219,7 +231,7 @@ export function submitAiPmPrompt(
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            'X-Waypoint-Signature': sig.header,
+            [aiPmSignatureHeaderName(opts.env ?? process.env)]: sig.header,
           },
           body: rawBody,
           signal: controller.signal,

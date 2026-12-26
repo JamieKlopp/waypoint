@@ -40,6 +40,7 @@ The browser reads the resolved branding from `GET /api/branding` before it rende
   "boardColors": { "teal": { "name": "Teal", "hex": "#0f766e" } },
   "labelColors": { "yellow": { "name": "Yellow", "hex": "#d9a514" } },
   "listSwatchNames": { "#0f766e": "Teal" },
+  "surfaceSwatches": ["#0f766e", "#d1fae5", "#ffffff"],
   "defaultTheme": {
     "name": "Example Default",
     "preview": { "bg": "#f3f4f6", "list": "#e5e7eb", "card": "#ffffff", "accent": "#0f766e" },
@@ -65,6 +66,7 @@ The browser reads the resolved branding from `GET /api/branding` before it rende
 - `canvas` is stored as the board background when that theme is picked.
 - `fallbackCanvas` is painted only when the board has no background of its own.
 - `tokens` is an optional full set of custom-theme tokens, offered as a preset in the theme designer.
+- `surfaceSwatches` optionally replaces the built-in swatches offered for list colors, board backgrounds, and color covers.
 - `--brand-yellow` is the accent token name used by the default stylesheet. Override it to change the accent.
 
 See `examples/theme-pack`.

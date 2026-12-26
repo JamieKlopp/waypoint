@@ -95,7 +95,7 @@ function safeAsset(packDir: string, rel: unknown, files: Map<string, string>): s
 }
 
 export function loadBranding(env: NodeJS.ProcessEnv = process.env): LoadedBranding {
-  const branding: Branding = { ...DEFAULT_BRANDING, rootTokens: {}, themes: [], backgroundSwatches: [], listSwatchNames: {} }
+  const branding: Branding = { ...DEFAULT_BRANDING, rootTokens: {}, themes: [], backgroundSwatches: [], listSwatchNames: {}, surfaceSwatches: [] }
   const palette: LoadedBranding['palette'] = {}
   const files = new Map<string, string>()
 
@@ -161,6 +161,12 @@ export function loadBranding(env: NodeJS.ProcessEnv = process.env): LoadedBrandi
           const tile = str(t.tileBar, 300)
           if (tile && /^[^;{}<>]{1,300}$/.test(tile)) theme.tileBar = tile
           branding.themes.push(theme)
+        }
+      }
+      if (Array.isArray(pack.surfaceSwatches)) {
+        for (const raw of pack.surfaceSwatches) {
+          const h = hex(raw)
+          if (h && !branding.surfaceSwatches.includes(h)) branding.surfaceSwatches.push(h)
         }
       }
       if (Array.isArray(pack.backgroundSwatches)) {
