@@ -22,6 +22,8 @@ import { ScheduleView } from './schedule'
 import { TableView } from './table'
 import { RulesDrawer } from './rulesDrawer'
 import { IntakeFormModal } from './intakeForm'
+import { WorkloadView } from './workload'
+import { WebhooksModal } from './webhooksModal'
 import { boardPath, go } from './route'
 import { viewPresetLabels } from '../shared/viewPresets'
 import { memberName, useStore } from './store'
@@ -31,7 +33,7 @@ type Drag =
   | { kind: 'card'; id: string; width: number; offsetX: number; offsetY: number; x: number; y: number; overList: string; overIndex: number }
   | { kind: 'list'; id: string; width: number; offsetX: number; x: number; y: number; overIndex: number }
 
-type BoardView = 'board' | 'archive' | 'activity' | 'card' | 'calendar' | 'timeline' | 'gantt' | 'table'
+type BoardView = 'board' | 'archive' | 'activity' | 'card' | 'calendar' | 'timeline' | 'gantt' | 'table' | 'workload'
 
 interface MiroSyncStatus {
   boardId: string
@@ -153,6 +155,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
   const [settings, setSettings] = useState(false)
   const [rulesOpen, setRulesOpen] = useState(false)
   const [intakeOpen, setIntakeOpen] = useState(false)
+  const [webhooksOpen, setWebhooksOpen] = useState(false)
   const [savedViews, setSavedViews] = useState<SavedView[]>([])
   const [savingView, setSavingView] = useState(false)
   const [newViewName, setNewViewName] = useState('')
@@ -519,6 +522,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
         <div className="board-title-row">
           <span className="board-tick" />
           <h1 className="board-title">{board.title}</h1>
+          {!board.canEdit && !board.archivedAt && <span className="viewer-badge" title="Read-only access">Viewer</span>}
           <button
             type="button"
             className="icon-btn"
@@ -539,9 +543,14 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
               Rules
             </button>
             {board.canAdmin && !board.archivedAt && (
-              <button type="button" className="ghost" onClick={() => setIntakeOpen(true)}>
-                Intake Form
-              </button>
+              <>
+                <button type="button" className="ghost" onClick={() => setIntakeOpen(true)}>
+                  Intake Form
+                </button>
+                <button type="button" className="ghost" onClick={() => setWebhooksOpen(true)}>
+                  Webhooks
+                </button>
+              </>
             )}
             <button type="button" className="ghost" onClick={() => go(boardPath(board.id, '/archive'))}>
               Archive
@@ -575,6 +584,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
               ['timeline', 'Timeline'],
               ['gantt', 'Gantt'],
               ['table', 'Table'],
+              ['workload', 'Workload'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -637,7 +647,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
                   disabled={!newViewName.trim()}
                   onClick={async () => {
                     try {
-                      const viewType = view === 'table' || view === 'timeline' || view === 'gantt' || view === 'calendar' ? view : 'board'
+                      const viewType = view === 'table' || view === 'timeline' || view === 'gantt' || view === 'calendar' || view === 'workload' ? view : 'board'
                       const res = await api<{ view: SavedView }>(`api/boards/${encodeURIComponent(board.id)}/saved-views`, {
                         method: 'POST',
                         body: JSON.stringify({ name: newViewName.trim(), viewType, filter: { ...filters, sort } }),
@@ -745,6 +755,8 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
         />
       ) : view === 'table' ? (
         <TableView snapshot={current} members={members} filterCard={visibleCard} onOpen={(id) => go(boardPath(boardId, `/table?card=${encodeURIComponent(id)}`))} />
+      ) : view === 'workload' ? (
+        <WorkloadView snapshot={current} members={members} filterCard={visibleCard} onOpen={(id) => go(boardPath(boardId, `/workload?card=${encodeURIComponent(id)}`))} onRefresh={() => loadBoard(boardId)} />
       ) : (
         <div className="board-scroll">
           {renderLists()}
@@ -767,6 +779,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
       {settings && <BoardSettings board={board} onClose={() => setSettings(false)} />}
       {rulesOpen && <RulesDrawer boardId={boardId} canEdit={board.canEdit && !board.archivedAt} onClose={() => setRulesOpen(false)} />}
       {intakeOpen && snapshot && <IntakeFormModal boardId={boardId} lists={snapshot.lists} customFields={snapshot.customFields ?? []} onClose={() => setIntakeOpen(false)} />}
+      {webhooksOpen && snapshot && <WebhooksModal boardId={boardId} onClose={() => setWebhooksOpen(false)} />}
     </div>
   )
 
@@ -1983,7 +1996,7 @@ function BoardPeople({ boardId, canAdmin, members }: { boardId: string; canAdmin
   const snapshot = useStore((s) => s.snapshot)
   const loadBoard = useStore((s) => s.loadBoard)
   const showToast = useStore((s) => s.showToast)
-  const [addRole, setAddRole] = useState<'member' | 'admin' | 'observer'>('member')
+  const [addRole, setAddRole] = useState<'member' | 'admin' | 'viewer' | 'observer'>('member')
   if (!snapshot || snapshot.board.id !== boardId) return null
   const onBoard = new Set(snapshot.members.map((member) => member.memberId))
   return (
@@ -2010,6 +2023,7 @@ function BoardPeople({ boardId, canAdmin, members }: { boardId: string; canAdmin
                   }}
                 >
                   <option value="member">Member</option>
+                  <option value="viewer">Viewer (read-only)</option>
                   <option value="observer">Observer</option>
                   <option value="admin">Admin</option>
                 </select>
@@ -2022,15 +2036,16 @@ function BoardPeople({ boardId, canAdmin, members }: { boardId: string; canAdmin
                 </button>
               </span>
             ) : (
-              <span className="muted">{entry.role === 'admin' ? 'Admin' : entry.role === 'observer' ? 'Observer' : 'Member'}</span>
+              <span className="muted">{entry.role === 'admin' ? 'Admin' : entry.role === 'viewer' ? 'Viewer' : entry.role === 'observer' ? 'Observer' : 'Member'}</span>
             )}
           </div>
         )
       })}
       {canAdmin && (
         <div className="row">
-        <select aria-label="Add as" value={addRole} onChange={(event) => setAddRole(event.target.value as 'member' | 'admin' | 'observer')}>
+        <select aria-label="Add as" value={addRole} onChange={(event) => setAddRole(event.target.value as 'member' | 'admin' | 'viewer' | 'observer')}>
           <option value="member">Add as member</option>
+          <option value="viewer">Add as viewer</option>
           <option value="observer">Add as observer</option>
           <option value="admin">Add as admin</option>
         </select>

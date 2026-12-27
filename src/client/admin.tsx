@@ -27,9 +27,9 @@ interface AdminUser {
 interface AdminBoard { id: string; title: string; visibility: string; archived: boolean; template: boolean }
 interface AuditEntry { id: number; actorName: string | null; action: string; targetName: string | null; summary: string; createdAt: string }
 
-const WS_ROLE_LABEL: Record<Role, string> = { admin: 'Workspace Admin', member: 'Member', observer: 'Observer' }
-const BOARD_ROLE_LABEL: Record<Role, string> = { admin: 'Board Admin', member: 'Member', observer: 'Observer' }
-const ROLES: Role[] = ['admin', 'member', 'observer']
+const WS_ROLE_LABEL: Record<Role, string> = { admin: 'Workspace Admin', member: 'Member', viewer: 'Viewer', observer: 'Observer' }
+const BOARD_ROLE_LABEL: Record<Role, string> = { admin: 'Board Admin', member: 'Member', viewer: 'Viewer', observer: 'Observer' }
+const ROLES: Role[] = ['admin', 'member', 'viewer', 'observer']
 
 function RoleBadge({ role, board = false }: { role: Role; board?: boolean }) {
   return <span className={'adm-badge role-' + role}>{board ? BOARD_ROLE_LABEL[role] : WS_ROLE_LABEL[role]}</span>
@@ -325,6 +325,7 @@ function EditUserDialog({
   const [busy, setBusy] = useState(false)
   const [addBoard, setAddBoard] = useState('')
   const [addRole, setAddRole] = useState<Role>('member')
+  const [newPassword, setNewPassword] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [confirmText, setConfirmText] = useState('')
 
@@ -431,6 +432,33 @@ function EditUserDialog({
               </button>
             </div>
           )}
+        </section>
+        <section className="adm-section">
+          <h3>Account password</h3>
+          <p className="muted">Set or reset a personal sign-in password (at least 8 characters) so {user.displayName} can sign in with their email and password.</p>
+          <div className="adm-add-board">
+            <input
+              type="password"
+              aria-label={'Set password for ' + user.displayName}
+              placeholder="New password (min 8 chars)"
+              value={newPassword}
+              disabled={busy}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || newPassword.length < 8}
+              onClick={() => {
+                void run(
+                  () => api('api/admin/members/' + user.id + '/password', { method: 'POST', body: JSON.stringify({ password: newPassword }) }),
+                  'Updated password for ' + user.displayName + '.',
+                ).then(() => setNewPassword(''))
+              }}
+            >
+              Set password
+            </button>
+          </div>
         </section>
         <section className="danger-zone">
           <h3>Delete user</h3>

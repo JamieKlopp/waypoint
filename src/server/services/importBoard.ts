@@ -1,3 +1,4 @@
+import { forbidden } from '../util/errors'
 import type { Ctx } from '../context'
 import type { ImportPreview, ImportResult, Visibility } from '../../shared/types'
 import { commitBundleSync, previewBundle } from '../importers/commit'
@@ -62,6 +63,7 @@ export interface ImportOptions {
 }
 
 export function importBoardExport(ctx: Ctx, actor: Actor, parsed: ParsedExport, options: ImportOptions = {}): ImportResult {
+  if (actor.member.role === 'observer' || actor.member.role === 'viewer') throw forbidden('Read-only viewers cannot import boards')
   const result = commitBundleSync(ctx, actor, parsed.bundle, {
     title: options.title,
     visibility: options.visibility,

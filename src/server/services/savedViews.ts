@@ -5,7 +5,7 @@ import { newId } from '../util/ids'
 import { requireBoardAccess } from './permissions'
 import type { Actor, SavedViewRow } from './rows'
 
-const VALID_VIEWS = new Set<BoardDefaultView>(['board', 'table', 'timeline', 'gantt', 'calendar'])
+const VALID_VIEWS = new Set<BoardDefaultView>(['board', 'table', 'timeline', 'gantt', 'calendar', 'workload'])
 
 function savedViewDto(row: SavedViewRow): SavedView {
   let filter: SavedViewFilter = {}

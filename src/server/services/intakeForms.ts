@@ -6,6 +6,7 @@ import { newId } from '../util/ids'
 import { requireBoardAccess } from './permissions'
 import { listCustomFieldsForBoard, normalizeCustomFieldValue } from './customFields'
 import { evaluateBoardRules } from './rules'
+import { dispatchBoardWebhookEvent } from './webhooks'
 import type { Actor, BoardIntakeFormRow, BoardRow, ListRow, MemberRow } from './rows'
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,62}[a-z0-9]$/
@@ -362,5 +363,13 @@ export function submitPublicIntakeForm(
   }
 
   ctx.bus.publish({ type: 'board', boardId: row.board_id, cardId, clientId: 'public-intake' })
+  dispatchBoardWebhookEvent(ctx, row.board_id, 'intake.submitted', {
+    cardId,
+    cardNumber,
+    title,
+    slug: row.slug,
+    targetListId: targetList.id,
+    submittedAt: now,
+  })
   return { ok: true, cardNumber, submittedAt: now }
 }

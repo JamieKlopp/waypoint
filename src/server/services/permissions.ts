@@ -1,7 +1,7 @@
 import type { Ctx } from '../context'
-import type { Role } from '../../shared/types'
+import { isReadOnlyRole, type Role } from '../../shared/types'
 import { forbidden, notFound } from '../util/errors'
-import type { BoardRow, MemberRow } from './rows'
+import type { Actor, BoardRow, MemberRow } from './rows'
 
 export interface BoardAccess {
   board: BoardRow
@@ -14,7 +14,7 @@ export interface BoardAccess {
 /**
  * Workspace admins can see and manage every board. Workspace-visible boards are open
  * to every workspace member. Private boards are limited to their board members.
- * Archived boards are read-only until restored. Observers (workspace or board) are read-only.
+ * Archived boards are read-only until restored. Viewers / observers (workspace or board) are read-only.
  */
 export function accessFor(ctx: Ctx, member: MemberRow, board: BoardRow): BoardAccess {
   const bm = ctx.db.get<{ role: Role }>('SELECT role FROM board_members WHERE board_id = ? AND member_id = ?', [
@@ -25,11 +25,20 @@ export function accessFor(ctx: Ctx, member: MemberRow, board: BoardRow): BoardAc
   const boardRole = bm?.role ?? null
   const canView = board.workspace_id === ctx.workspaceId && (isWsAdmin || !!bm || board.visibility === 'workspace')
   const canAdmin = canView && (isWsAdmin || boardRole === 'admin')
-  // Observers are read-only: a board observer on that board, a workspace observer on every board
-  // where they have not been given an explicit board member or board admin role.
-  const readOnly = boardRole === 'observer' || (member.role === 'observer' && boardRole !== 'admin' && boardRole !== 'member')
+  // Viewers & observers are read-only: a read-only board role on that board, or a workspace viewer/observer
+  // on every board where they have not been given an explicit board member or board admin role.
+  const readOnly =
+    isReadOnlyRole(boardRole) || (isReadOnlyRole(member.role) && boardRole !== 'admin' && boardRole !== 'member')
   const canEdit = canView && !board.archived_at && (canAdmin || !readOnly)
   return { board, boardRole, canView, canEdit, canAdmin }
+}
+
+export function requireWriteRole(actor: Actor, message = 'Read-only viewers cannot make changes'): void {
+  if (isReadOnlyRole(actor.member.role)) throw forbidden(message)
+}
+
+export function requireAdminRole(actor: Actor, message = 'Only workspace admins can do that'): void {
+  if (actor.member.role !== 'admin') throw forbidden(message)
 }
 
 export function getBoardRow(ctx: Ctx, boardId: string): BoardRow | undefined {

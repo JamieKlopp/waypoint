@@ -199,14 +199,14 @@ function Login({ onSwitchServer }: { onSwitchServer: () => void }) {
         <h1 className="sr-only">{appName()}</h1>
         <p>A quiet board for the work in front of you. Sign in to go straight to your boards.</p>
         <label className="field">
-          <span className="field-label">Name or email</span>
+          <span className="field-label">Email or username</span>
           <input
             name="username"
             value={user}
             onChange={(event) => setUser(event.target.value)}
             autoComplete="username"
             autoFocus={!user}
-            placeholder="e.g. avery.chen"
+            placeholder="you@company.com (leave blank for workspace password)"
           />
         </label>
         <label className="field">

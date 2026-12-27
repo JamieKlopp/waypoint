@@ -69,8 +69,8 @@ export function requireWorkspaceAdmin(actor: Actor): void {
 }
 
 export function roleValue(value: unknown, what = 'Role'): Role {
-  if (value === 'admin' || value === 'member' || value === 'observer') return value
-  throw badRequest(what + ' must be admin, member or observer')
+  if (value === 'admin' || value === 'member' || value === 'observer' || value === 'viewer') return value
+  throw badRequest(what + ' must be admin, member, viewer or observer')
 }
 
 export function statusValue(value: unknown): MemberStatus {

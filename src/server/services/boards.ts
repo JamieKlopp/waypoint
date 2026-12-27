@@ -239,7 +239,7 @@ function cleanColor(color: string | undefined, fallback = 'teal'): string {
 }
 
 export function createBoard(ctx: Ctx, actor: Actor, input: CreateBoardInput): BoardSummary {
-  if (actor.member.role === 'observer') throw forbidden('Workspace observers can view boards but not create them')
+  if (actor.member.role === 'observer' || actor.member.role === 'viewer') throw forbidden('Read-only viewers can view boards but not create them')
   const title = cleanTitle(input.title)
   const template = input.template ?? 'standard'
   if (template !== 'standard' && template !== 'blank') {

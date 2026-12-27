@@ -104,7 +104,7 @@ const DEFAULT_LABELS: ViewPresetLabels = {
   defaultView: 'board',
 }
 
-export const BOARD_DEFAULT_VIEWS: readonly BoardDefaultView[] = ['board', 'table', 'timeline', 'gantt', 'calendar']
+export const BOARD_DEFAULT_VIEWS: readonly BoardDefaultView[] = ['board', 'table', 'timeline', 'gantt', 'calendar', 'workload']
 export const BOARD_VIEW_PRESETS: readonly BoardViewPreset[] = [
   'trello',
   'asana',

@@ -267,11 +267,33 @@ export function changeOwnPassword(
   return setMemberPassword(ctx, member.id, hashPassword(next))
 }
 
+export function adminSetMemberPassword(
+  ctx: Ctx,
+  actor: Actor,
+  id: string,
+  newPassword: string,
+): MemberRow {
+  requireWorkspaceAdmin(actor)
+  const target = requireMember(ctx, id)
+  const validated = validateNewPassword(newPassword)
+  const updated = setMemberPassword(ctx, target.id, hashPassword(validated))
+  audit(
+    ctx,
+    actor,
+    'member.password_reset',
+    { id: target.id, name: target.display_name },
+    `Set password for ${target.display_name}`,
+    { memberId: target.id },
+  )
+  ctx.bus.publish({ type: 'members' })
+  return updated
+}
+
 export function adminPatchMember(
   ctx: Ctx,
   actor: Actor,
   id: string,
-  patch: { role?: Role; active?: boolean },
+  patch: { role?: Role; active?: boolean; email?: string | null; password?: string },
 ): MemberRow {
   requireWorkspaceAdmin(actor)
   const target = requireMember(ctx, id)
@@ -287,17 +309,34 @@ export function adminPatchMember(
   const nextDeactivatedAt =
     patch.active === undefined ? target.deactivated_at : patch.active ? null : target.deactivated_at ?? nowIso(ctx)
   const nextStatus = patch.active === undefined ? target.status : patch.active ? 'active' : 'suspended'
+  let nextEmail = target.email
+  if (patch.email !== undefined) {
+    nextEmail = normalizeEmail(patch.email)
+    if (nextEmail) {
+      const existing = ctx.db.get<{ id: string }>(
+        'SELECT id FROM members WHERE workspace_id = ? AND lower(email) = ? AND id != ?',
+        [ctx.workspaceId, nextEmail, id],
+      )
+      if (existing) throw badRequest('Another member already uses that email address')
+    }
+  }
   const now = nowIso(ctx)
   ctx.db.run(
-    'UPDATE members SET role = ?, deactivated_at = ?, status = ?, updated_at = ? WHERE id = ? AND workspace_id = ?',
-    [nextRole, nextDeactivatedAt, nextStatus, now, id, ctx.workspaceId],
+    'UPDATE members SET role = ?, email = ?, deactivated_at = ?, status = ?, updated_at = ? WHERE id = ? AND workspace_id = ?',
+    [nextRole, nextEmail, nextDeactivatedAt, nextStatus, now, id, ctx.workspaceId],
   )
+  if (patch.password !== undefined) {
+    const validated = validateNewPassword(patch.password)
+    setMemberPassword(ctx, id, hashPassword(validated))
+  }
   if (nextDeactivatedAt && !target.deactivated_at) {
     ctx.db.run('UPDATE sessions SET member_id = NULL WHERE member_id = ?', [id])
   }
   audit(ctx, actor, 'member.update', { id: target.id, name: target.display_name }, `Updated ${target.display_name}`, {
     role: nextRole,
+    email: nextEmail,
     active: nextStatus === 'active',
+    ...(patch.password !== undefined ? { passwordUpdated: true } : {}),
   })
   ctx.bus.publish({ type: 'members' })
   return requireMember(ctx, id)

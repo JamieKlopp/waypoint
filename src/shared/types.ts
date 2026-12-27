@@ -1,5 +1,8 @@
 import type { CustomTheme, ThemeTokens } from './customTheme'
-export type Role = 'admin' | 'member' | 'observer'
+export type Role = 'admin' | 'member' | 'observer' | 'viewer'
+export function isReadOnlyRole(role: Role | string | null | undefined): boolean {
+  return role === 'viewer' || role === 'observer'
+}
 export type MemberStatus = 'active' | 'suspended'
 import type { BoardTheme } from './palette'
 
@@ -501,7 +504,7 @@ export interface CustomFieldDef {
   createdAt: string
 }
 
-export type BoardDefaultView = 'board' | 'table' | 'timeline' | 'gantt' | 'calendar'
+export type BoardDefaultView = 'board' | 'table' | 'timeline' | 'gantt' | 'calendar' | 'workload'
 export type BoardViewPreset = 'trello' | 'asana' | 'monday' | 'jira' | 'clickup' | 'smartsheet' | 'airtable'
 
 export type ImportSourceKind = 'trello' | 'asana' | 'monday' | 'jira' | 'clickup' | 'smartsheet' | 'airtable'
@@ -752,4 +755,40 @@ export interface PublicIntakeForm {
   description: string
   allowDueDate: boolean
   fields: PublicIntakeField[]
+}
+
+export type WebhookPreset = 'generic' | 'slack' | 'teams'
+export type WebhookEventType =
+  | 'card.created'
+  | 'card.moved'
+  | 'card.updated'
+  | 'card.completed'
+  | 'intake.submitted'
+  | 'webhook.test'
+
+export interface WebhookDelivery {
+  id: string
+  webhookId: string
+  boardId: string
+  eventType: WebhookEventType | string
+  statusCode: number | null
+  ok: boolean
+  durationMs: number
+  error: string | null
+  createdAt: string
+}
+
+export interface BoardWebhook {
+  id: string
+  boardId: string
+  name: string
+  url: string
+  preset: WebhookPreset
+  events: WebhookEventType[]
+  enabled: boolean
+  hasSecret: boolean
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+  lastDelivery?: WebhookDelivery | null
 }

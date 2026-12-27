@@ -13,7 +13,7 @@ export type Route =
   | { name: 'invite'; token: string }
   | { name: 'intake'; slug: string }
   | { name: 'attachment'; attachmentId: string }
-  | { name: 'board'; boardId: string; view: 'board' | 'archive' | 'activity' | 'card' | 'calendar' | 'timeline' | 'gantt' | 'table'; cardId?: string }
+  | { name: 'board'; boardId: string; view: 'board' | 'archive' | 'activity' | 'card' | 'calendar' | 'timeline' | 'gantt' | 'table' | 'workload'; cardId?: string }
 
 export function parseRoute(pathname = location.pathname): Route {
   const base = basePrefix()
@@ -36,7 +36,7 @@ export function parseRoute(pathname = location.pathname): Route {
     if (parts[2] === 'archive') return { name: 'board', boardId, view: 'archive' }
     if (parts[2] === 'activity') return { name: 'board', boardId, view: 'activity' }
     if (parts[2] === 'c' && parts[3]) return { name: 'board', boardId, view: 'card', cardId: decodeURIComponent(parts[3]) }
-    if (parts[2] === 'calendar' || parts[2] === 'timeline' || parts[2] === 'gantt' || parts[2] === 'table') return { name: 'board', boardId, view: parts[2] }
+    if (parts[2] === 'calendar' || parts[2] === 'timeline' || parts[2] === 'gantt' || parts[2] === 'table' || parts[2] === 'workload') return { name: 'board', boardId, view: parts[2] }
     return { name: 'board', boardId, view: 'board' }
   }
   return { name: 'home' }

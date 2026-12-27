@@ -1,4 +1,5 @@
 import { evaluateBoardRules, evaluateDependencyUnblockedRules } from './rules'
+import { dispatchBoardWebhookEvent } from './webhooks'
 import type { Ctx } from '../context'
 import type { CardDetail, CardRef, CardRelation, CardSummary, Checklist, Comment, JiraLink } from '../../shared/types'
 import { newId } from '../util/ids'
@@ -149,7 +150,16 @@ export function createCard(ctx: Ctx, actor: Actor, listId: string, input: Create
   evaluateBoardRules(ctx, actor, list.board_id, 'card_created', card.id)
   if (card.due_at) evaluateBoardRules(ctx, actor, list.board_id, 'due_date_set', card.id)
   publish(ctx, actor, list.board_id, card.id)
-  return cardSummary(ctx, card.id)
+  const createdSummary = cardSummary(ctx, card.id)
+  dispatchBoardWebhookEvent(ctx, list.board_id, 'card.created', {
+    cardId: createdSummary.id,
+    cardNumber: createdSummary.number,
+    title: createdSummary.title,
+    listId: list.id,
+    listTitle: list.title,
+    actor: actor.member.display_name,
+  })
+  return createdSummary
 }
 
 export function getCardDetail(ctx: Ctx, member: MemberRow, cardId: string): CardDetail {
@@ -450,7 +460,26 @@ export function updateCard(ctx: Ctx, actor: Actor, cardId: string, patch: Update
     evaluateDependencyUnblockedRules(ctx, actor, card.board_id, cardId)
   }
   publish(ctx, actor, card.board_id, cardId)
-  return cardSummary(ctx, cardId)
+  const updatedSummary = cardSummary(ctx, cardId)
+  dispatchBoardWebhookEvent(ctx, card.board_id, 'card.updated', {
+    cardId: updatedSummary.id,
+    cardNumber: updatedSummary.number,
+    title: updatedSummary.title,
+    listId: updatedSummary.listId,
+    dueAt: updatedSummary.dueAt,
+    dueComplete: updatedSummary.dueComplete,
+    actor: actor.member.display_name,
+  })
+  if (patch.dueComplete === true && !card.due_complete) {
+    dispatchBoardWebhookEvent(ctx, card.board_id, 'card.completed', {
+      cardId: updatedSummary.id,
+      cardNumber: updatedSummary.number,
+      title: updatedSummary.title,
+      listId: updatedSummary.listId,
+      actor: actor.member.display_name,
+    })
+  }
+  return updatedSummary
 }
 
 export interface MoveCardInput {
@@ -526,7 +555,21 @@ export function moveCard(ctx: Ctx, actor: Actor, cardId: string, input: MoveCard
     publish(ctx, actor, target.board_id, cardId)
     ctx.bus.publish({ type: 'boards', clientId: actor.clientId })
   }
-  return cardSummary(ctx, cardId)
+  const movedSummary = cardSummary(ctx, cardId)
+  if (target.id !== card.list_id) {
+    const fromListRow = getListRow(ctx, card.list_id)
+    dispatchBoardWebhookEvent(ctx, target.board_id, 'card.moved', {
+      cardId: movedSummary.id,
+      cardNumber: movedSummary.number,
+      title: movedSummary.title,
+      fromListId: card.list_id,
+      fromList: fromListRow?.title ?? '',
+      toListId: target.id,
+      toList: target.title,
+      actor: actor.member.display_name,
+    })
+  }
+  return movedSummary
 }
 
 function remapLabelsForBoard(ctx: Ctx, cardId: string, fromBoard: string, toBoard: string) {

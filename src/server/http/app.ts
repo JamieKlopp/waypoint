@@ -1,4 +1,12 @@
 import { getBoardIntakeForm, getPublicIntakeForm, submitPublicIntakeForm, upsertBoardIntakeForm } from '../services/intakeForms'
+import {
+  createBoardWebhook,
+  deleteBoardWebhook,
+  listBoardWebhooks,
+  listWebhookDeliveries,
+  sendTestWebhook,
+  updateBoardWebhook,
+} from '../services/webhooks'
 import { brandingFile, currentBranding } from '../branding'
 import {
   INSTANCE_LOGO_MAX_BYTES,
@@ -164,7 +172,7 @@ import {
   getInviteByToken,
   listInvites,
   revokeInvite,
-} from '../services/invites'
+  adminSetMemberPassword } from '../services/invites'
 import { createFeedback, listFeedback, updateFeedback } from '../services/feedback'
 import {
   getMiroSyncStatus,
@@ -183,7 +191,7 @@ import {
   updateAiPmJobStatus,
   type AiPmAction,
 } from '../services/aiPm'
-import { requireBoardAccess } from '../services/permissions'
+import { requireBoardAccess , requireWriteRole } from '../services/permissions'
 import { addCardLink, removeCardLink } from '../services/links'
 import { createCardFromTemplate, saveCardTemplate } from '../services/templates'
 import {
@@ -201,7 +209,7 @@ import {
 } from '../services/jiraSync'
 
 function roleField(value: unknown): Role {
-  if (value !== 'admin' && value !== 'member' && value !== 'observer') throw badRequest('Role must be admin, member or observer')
+  if (value !== 'admin' && value !== 'member' && value !== 'observer' && value !== 'viewer') throw badRequest('Role must be admin, member, viewer or observer')
   return value
 }
 
@@ -264,6 +272,7 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
       }
       if (
         rel === '/api/account/password' ||
+        rel === '/api/auth/change-password' ||
         rel === '/api/session/identity' ||
         rel === '/logout' ||
         /^\/api\/(admin\/)?(members|users)\/[^/]+\/password$/.test(rel)
@@ -309,11 +318,24 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
       recordLoginFailure(ip, ctx.config, ctx.now().getTime())
       throw new HttpError(401, 'unauthenticated', 'That password is not right')
     }
-    const who = typeof body.user === 'string' ? body.user.slice(0, 200) : ''
-    const member = memberForLogin(ctx, who)
-    if (who.trim() && !member) {
-      recordLoginFailure(ip, ctx.config, ctx.now().getTime())
-      throw new HttpError(401, 'unknown_person', 'No active person in this workspace matches that name')
+    const rawEmail = typeof body.email === 'string' ? body.email.trim().slice(0, 200) : ''
+    const rawUser = typeof body.user === 'string' ? body.user.slice(0, 200) : ''
+    const rawMemberId = typeof body.memberId === 'string' ? body.memberId.trim().slice(0, 80) : ''
+    let member = null
+    if (rawMemberId) {
+      const candidate = getMember(ctx, rawMemberId)
+      if (!candidate || candidate.deactivated_at || candidate.status === 'suspended') {
+        recordLoginFailure(ip, ctx.config, ctx.now().getTime())
+        throw new HttpError(401, 'unknown_person', 'No active person in this workspace matches that account')
+      }
+      member = candidate
+    } else {
+      const who = rawEmail || rawUser
+      member = memberForLogin(ctx, who)
+      if (who.trim() && !member) {
+        recordLoginFailure(ip, ctx.config, ctx.now().getTime())
+        throw new HttpError(401, 'unknown_person', 'No active person in this workspace matches that name or email')
+      }
     }
     // If the matched account has a personal password, verify ONLY against it (never the shared site password).
     // Accounts without a personal password yet (legacy) continue to verify against the shared site password.
@@ -410,6 +432,28 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
   })
 
   app.post('/api/account/password', async (c) => {
+    if (ctx.config.authMode !== 'password') throw badRequest('Passwords are managed by the network sign-in on this server')
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const updated = changeOwnPassword(ctx, actor, {
+      currentPassword: typeof body.currentPassword === 'string' ? body.currentPassword : '',
+      newPassword: typeof body.newPassword === 'string' ? body.newPassword : '',
+    })
+    return c.json({ ok: true, me: memberDto(updated) })
+  })
+
+  app.get('/api/auth/me', (c) => {
+    const actor = requireActor(c)
+    const workspace = ctx.db.get<{ id: string; name: string }>('SELECT id, name FROM workspaces WHERE id = ?', [ctx.workspaceId])!
+    return c.json({
+      me: memberDto(actor.member),
+      role: actor.member.role,
+      email: actor.member.email,
+      workspace,
+    })
+  })
+
+  app.post('/api/auth/change-password', async (c) => {
     if (ctx.config.authMode !== 'password') throw badRequest('Passwords are managed by the network sign-in on this server')
     const actor = requireActor(c)
     const body = await readJson(c)
@@ -799,16 +843,30 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
     const member = adminPatchMember(ctx, actor, c.req.param('id'), {
       role: body.role === undefined ? undefined : roleValue(body.role, 'Workspace role'),
       active: boolField(body, 'active'),
+      email: body.email === undefined ? undefined : nullableStr(body, 'email', 200),
+      password: typeof body.password === 'string' ? body.password : undefined,
     })
     return c.json(memberDto(member))
   })
+
+  const setMemberPasswordHandler = async (c: Parameters<typeof adminActor>[0]) => {
+    const actor = adminActor(c)
+    const body = await readJson(c)
+    const password = typeof body.password === 'string' ? body.password : typeof body.newPassword === 'string' ? body.newPassword : ''
+    const member = adminSetMemberPassword(ctx, actor, c.req.param('id') ?? '', password)
+    return c.json({ ok: true, member: memberDto(member) })
+  }
+  app.post('/api/admin/members/:id/password', setMemberPasswordHandler)
+  app.post('/api/admin/users/:id/password', setMemberPasswordHandler)
 
   // ---- Custom themes (Theme designer in Board settings > Board theme) ----
   const themeWriter = (c: Parameters<typeof requireActor>[0]) => {
     if (c.req.header('x-embed-token') || c.req.query('token')) {
       throw new HttpError(401, 'unauthenticated', 'Embed links cannot change themes')
     }
-    return requireActor(c)
+    const actor = requireActor(c)
+    requireWriteRole(actor, 'Read-only viewers cannot change custom themes')
+    return actor
   }
 
   app.get('/api/themes/custom', (c) => {
@@ -1743,6 +1801,58 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
     return c.json({ form })
   })
 
+  // ---- Outbound board webhooks (Migration 22, board admin only) ----
+  app.get('/api/boards/:id/webhooks', (c) => {
+    const actor = requireActor(c)
+    return c.json({ webhooks: listBoardWebhooks(ctx, actor, c.req.param('id')) })
+  })
+
+  app.post('/api/boards/:id/webhooks', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const created = createBoardWebhook(ctx, actor, c.req.param('id'), {
+      name: strField(body, 'name', 120) ?? '',
+      url: strField(body, 'url', 2000) ?? '',
+      preset: strField(body, 'preset', 20) as any,
+      events: Array.isArray(body.events) ? body.events : [],
+      secret: strField(body, 'secret', 200),
+      enabled: boolField(body, 'enabled'),
+    })
+    return c.json(created, 201, { 'cache-control': 'no-store' })
+  })
+
+  app.patch('/api/boards/:id/webhooks/:webhookId', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const webhook = updateBoardWebhook(ctx, actor, c.req.param('id'), c.req.param('webhookId'), {
+      name: strField(body, 'name', 120),
+      url: strField(body, 'url', 2000),
+      preset: strField(body, 'preset', 20) as any,
+      events: Array.isArray(body.events) ? body.events : undefined,
+      enabled: boolField(body, 'enabled'),
+    })
+    return c.json({ webhook })
+  })
+
+  app.delete('/api/boards/:id/webhooks/:webhookId', (c) => {
+    const actor = requireActor(c)
+    return c.json(deleteBoardWebhook(ctx, actor, c.req.param('id'), c.req.param('webhookId')))
+  })
+
+  app.post('/api/boards/:id/webhooks/:webhookId/test', async (c) => {
+    const actor = requireActor(c)
+    const delivery = await sendTestWebhook(ctx, actor, c.req.param('id'), c.req.param('webhookId'))
+    return c.json({ delivery })
+  })
+
+  app.get('/api/boards/:id/webhooks/:webhookId/deliveries', (c) => {
+    const actor = requireActor(c)
+    const limit = Number(c.req.query('limit') ?? 50)
+    return c.json({
+      deliveries: listWebhookDeliveries(ctx, actor, c.req.param('id'), c.req.param('webhookId'), Number.isFinite(limit) ? limit : 50),
+    })
+  })
+
   app.post('/api/boards/:id/ai/schedule-repair', async (c) => {
     const actor = requireActor(c)
     const body = await readJson(c).catch(() => ({} as Record<string, unknown>))
@@ -1951,6 +2061,7 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
 
   app.post('/api/import/v2/commit', async (c) => {
     const actor = requireActor(c)
+    requireWriteRole(actor, 'Read-only viewers cannot import boards')
     const { bundle, options } = await resolveImportBundleFromRequest(c, { downloadAttachments: true })
     const memberMap: Record<string, string> = {}
     if (options.members && typeof options.members === 'object' && !Array.isArray(options.members)) {
@@ -1995,6 +2106,7 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
 
   app.post('/api/import/jobs/:id/undo', async (c) => {
     const actor = requireActor(c)
+    requireWriteRole(actor, 'Read-only viewers cannot undo imports')
     return c.json(await undoImportJob(ctx, actor, c.req.param('id')))
   })
 

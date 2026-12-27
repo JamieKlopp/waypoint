@@ -5,7 +5,7 @@ import { go } from './route'
 import { useStore } from './store'
 import { Avatar, messageOf } from './ui'
 
-const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', member: 'Member', observer: 'Observer' }
+const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer', observer: 'Observer' }
 
 export function PeoplePage() {
   const session = useStore((s) => s.session)

@@ -634,10 +634,109 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX board_intake_forms_slug ON board_intake_forms(slug);
   `,
+  `
+  -- Migration 22: Outbound board webhooks + delivery log, and 'viewer' RBAC role on members/board_members/invites.
+  CREATE TABLE board_webhooks (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    url TEXT NOT NULL,
+    preset TEXT NOT NULL DEFAULT 'generic' CHECK (preset IN ('generic', 'slack', 'teams')),
+    events_json TEXT NOT NULL DEFAULT '[]',
+    secret_enc TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX board_webhooks_board ON board_webhooks(board_id, created_at DESC);
+
+  CREATE TABLE webhook_deliveries (
+    id TEXT PRIMARY KEY,
+    webhook_id TEXT NOT NULL REFERENCES board_webhooks(id) ON DELETE CASCADE,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL,
+    status_code INTEGER,
+    ok INTEGER NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    error TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX webhook_deliveries_webhook ON webhook_deliveries(webhook_id, created_at DESC);
+
+  -- Expand role CHECK constraints to allow 'viewer' alongside 'admin', 'member', 'observer' (runs with FK off).
+  CREATE TABLE members_v22 (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    username TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    initials TEXT NOT NULL,
+    email TEXT,
+    color TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member', 'observer', 'viewer')),
+    external_id TEXT,
+    source_id TEXT,
+    deactivated_at TEXT,
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
+    updated_at TEXT,
+    password_hash TEXT,
+    password_updated_at TEXT,
+    avatar_key TEXT,
+    avatar_original_key TEXT,
+    avatar_crop_json TEXT,
+    UNIQUE (workspace_id, username)
+  );
+  INSERT INTO members_v22 (id, workspace_id, username, display_name, initials, email, color, role, external_id, source_id,
+                           deactivated_at, created_at, status, updated_at, password_hash, password_updated_at,
+                           avatar_key, avatar_original_key, avatar_crop_json)
+  SELECT id, workspace_id, username, display_name, initials, email, color, role, external_id, source_id,
+         deactivated_at, created_at, status, updated_at, password_hash, password_updated_at,
+         avatar_key, avatar_original_key, avatar_crop_json
+    FROM members;
+  DROP TABLE members;
+  ALTER TABLE members_v22 RENAME TO members;
+  CREATE UNIQUE INDEX members_external ON members(workspace_id, external_id) WHERE external_id IS NOT NULL;
+  CREATE UNIQUE INDEX members_email ON members(workspace_id, email) WHERE email IS NOT NULL;
+  CREATE UNIQUE INDEX members_email_nocase ON members(workspace_id, lower(email)) WHERE email IS NOT NULL;
+
+  CREATE TABLE board_members_v22 (
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    member_id TEXT NOT NULL REFERENCES members(id),
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member', 'observer', 'viewer')),
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (board_id, member_id)
+  );
+  INSERT INTO board_members_v22 (board_id, member_id, role, added_at)
+  SELECT board_id, member_id, role, added_at FROM board_members;
+  DROP TABLE board_members;
+  ALTER TABLE board_members_v22 RENAME TO board_members;
+  CREATE INDEX board_members_member ON board_members(member_id);
+
+  CREATE TABLE invites_v22 (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    email TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member', 'observer', 'viewer')),
+    token_hash TEXT NOT NULL UNIQUE,
+    invited_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    accepted_at TEXT,
+    accepted_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    revoked_at TEXT
+  );
+  INSERT INTO invites_v22 (id, workspace_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at)
+  SELECT id, workspace_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at FROM invites;
+  DROP TABLE invites;
+  ALTER TABLE invites_v22 RENAME TO invites;
+  CREATE INDEX invites_ws ON invites(workspace_id, created_at DESC);
+  CREATE INDEX invites_email ON invites(workspace_id, email);
+  `,
 ]
 
 /** Migrations (0-based index) that rebuild tables and must run with foreign keys switched off. */
-const FOREIGN_KEYS_OFF = new Set([4])
+const FOREIGN_KEYS_OFF = new Set([4, 21])
 
 /** First-party migration text, so tests can build a version-1 database and upgrade it. */
 export function migrationSource(version: number): string {
