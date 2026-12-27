@@ -1,35 +1,36 @@
 {
-  "name": "Waypoint",
-  "short_name": "Waypoint",
-  "description": "Self-hosted Kanban, Timeline/Gantt, and AI project builder.",
-  "start_url": "/",
+  "name": "Woodstack",
+  "short_name": "Woodstack",
+  "description": "Kanban boards, interactive Timeline/Gantt charts, and an AI project builder — self-hosted or cloud.",
+  "start_url": "./",
   "display": "standalone",
-  "theme_color": "#0F172A",
-  "background_color": "#F8FAFC",
+  "theme_color": "#111318",
+  "background_color": "#111318",
   "icons": [
     {
-      "src": "/icons/icon-192.png",
+      "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "./icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-192-maskable.png",
+      "src": "./icons/icon-192-maskable.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icons/icon-512-maskable.png",
+      "src": "./icons/icon-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "scope": "./"
 }

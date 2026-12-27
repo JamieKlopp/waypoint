@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none">
-  <rect width="32" height="32" rx="7" fill="#111318"/>
-  <path d="M16 2.5 C17.0 11.4, 20.6 15.0, 29.5 16 C20.6 17.0, 17.0 20.6, 16 29.5 C15.0 20.6, 11.4 17.0, 2.5 16 C11.4 15.0, 15.0 11.4, 16 2.5 Z" fill="#FFFFFF"/>
-  <polygon points="16,11.6 20.4,16 16,20.4 11.6,16" fill="#111318"/>
-  <polygon points="16,13.1 18.9,16 16,18.9 13.1,16" fill="#F97316"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="32" height="32">
+  <rect width="512" height="512" rx="112" fill="#111318"/>
+  <rect x="52" y="81" width="272" height="94" rx="10" fill="#F97316"/>
+  <rect x="120" y="209" width="340" height="94" rx="10" fill="#FFFFFF"/>
+  <rect x="52" y="337" width="340" height="94" rx="10" fill="#FFFFFF"/>
 </svg>

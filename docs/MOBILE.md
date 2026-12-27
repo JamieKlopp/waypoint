@@ -103,7 +103,7 @@ Configure signing in `android/app/build.gradle` or through Android Studio (**Bui
 
 ## Brand icons and splash screens
 
-The apps use the Modern Chartroom brand kit (see [BRAND.md](BRAND.md)). The source images are in `assets/`:
+The apps use the Woodstack production brand kit (see [BRAND.md](BRAND.md)). The source images are in `assets/`:
 
 | File | Use |
 | --- | --- |
@@ -113,7 +113,7 @@ The apps use the Modern Chartroom brand kit (see [BRAND.md](BRAND.md)). The sour
 | `splash.png` | Light splash screen (2732x2732) |
 | `splash-dark.png` | Dark splash screen (2732x2732) |
 
-To swap in a new kit shaped like the Modern Chartroom kit (`svg/`, `icons/`, `icons/capacitor/`, `tokens/`):
+To swap in a new kit shaped like the Woodstack production kit (`svg/`, `icons/`, `icons/capacitor/`, `tokens/`):
 
 ```bash
 npm run mobile:brand -- /path/to/brand-kit

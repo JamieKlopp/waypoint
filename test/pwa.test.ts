@@ -73,7 +73,7 @@ describe('installable web app assets', () => {
     }
   })
 
-  it('uses full-bleed Modern Chartroom tiles on the app icons', async () => {
+  it('uses full-bleed Carbon tiles on the app icons', async () => {
     const t = makeApp({}, { publicDir })
     try {
       for (const url of ['/icons/icon-512.png', '/icons/icon-192.png', '/icons/icon-maskable-512.png', '/apple-touch-icon.png']) {
@@ -84,7 +84,7 @@ describe('installable web app assets', () => {
         expect(px(0, 0)[3], url).toBe(255)
         expect(px(info.width - 1, info.height - 1)[3], url).toBe(255)
         const edge = [...px(Math.round(info.width * 0.25), info.height - 4)]
-        // Deep Navy #0F172A background (the apple touch icon uses a very slight gradient).
+        // Carbon #111318 background.
         expect(edge[3], url).toBe(255)
         for (const [i, want] of [17, 19, 24].entries()) expect(Math.abs(edge[i] - want), url).toBeLessThanOrEqual(2)
       }

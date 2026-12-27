@@ -153,6 +153,22 @@ export function peerIp(c: Context): string {
   }
 }
 
+/**
+ * Client address used for the login rate limiter (and recorded on sessions).
+ * Only when TRUST_PROXY is on do we honor proxy headers: X-Real-IP first, then the
+ * leftmost (original client) entry of X-Forwarded-For, then the direct socket address.
+ * With TRUST_PROXY off, forwarding headers are ignored so clients cannot spoof them.
+ */
+export function clientIp(c: Context, config: Config): string {
+  if (config.trustProxy) {
+    const real = normIp(c.req.header('x-real-ip') ?? '')
+    if (real) return real
+    const forwarded = normIp((c.req.header('x-forwarded-for') ?? '').split(',')[0] ?? '')
+    if (forwarded) return forwarded
+  }
+  return peerIp(c)
+}
+
 export function cookieSecure(c: Context, config: Config): boolean {
   if (config.cookieSecure === true) return true
   if (config.cookieSecure === false) return false

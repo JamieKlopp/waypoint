@@ -13,7 +13,7 @@ If you are not sure which license applies to your use, contact Klopp US LLC via 
 
 ## Bundled fonts
 
-The bundled fonts **Plus Jakarta Sans**, **Inter**, and **JetBrains Mono** are not covered by the Woodstack licenses above. They remain under their own **SIL Open Font License 1.1** (`SIL OFL 1.1`). See the license files in [`src/client/fonts/`](src/client/fonts/).
+The bundled fonts **Geist**, **Plus Jakarta Sans**, **Inter**, and **JetBrains Mono** are not covered by the Woodstack licenses above. They remain under their own **SIL Open Font License 1.1** (`SIL OFL 1.1`). See the license files in [`src/client/fonts/`](src/client/fonts/).
 
 ## Contributions
 

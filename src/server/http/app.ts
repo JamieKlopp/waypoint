@@ -16,6 +16,7 @@ import {
   memberForLogin,
   openSession,
   passwordMatches,
+  clientIp,
   peerIp,
   recordLoginFailure,
   resolveAuth,
@@ -242,7 +243,7 @@ export function createApp(ctx: Ctx) {
 
   const login: MiddlewareHandler<AppEnv> = async (c) => {
     if (ctx.config.authMode !== 'password') throw badRequest('This server takes identity from the network sign-in')
-    const ip = peerIp(c) || 'unknown'
+    const ip = clientIp(c, ctx.config) || 'unknown'
     assertLoginAllowed(ip, ctx.config, ctx.now().getTime())
     const body = await readJson(c)
     const password = typeof body.password === 'string' ? body.password : ''
@@ -342,7 +343,7 @@ export function createApp(ctx: Ctx) {
 
   app.post('/api/invites/:token/accept', async (c) => {
     if (ctx.config.authMode !== 'password') throw badRequest('This server takes identity from the network sign-in')
-    const ip = peerIp(c) || 'unknown'
+    const ip = clientIp(c, ctx.config) || 'unknown'
     assertLoginAllowed(ip, ctx.config, ctx.now().getTime())
     const body = await readJson(c)
     const name = typeof body.name === 'string' ? body.name : ''

@@ -1,91 +1,37 @@
 /**
- * Woodstack — Carbon & International Orange Tailwind CSS v3 Preset
- * Copyright 2026 Klopp US LLC — GNU AGPLv3 + Commercial License.
+ * Woodstack Tailwind CSS v3 Preset — P1 Carbon & International Orange
+ * Copyright 2026 Jamie Klopp — GNU AGPLv3 + Commercial License
  */
-
 module.exports = {
   theme: {
     extend: {
       colors: {
-        wp: {
-          carbon: '#111318',
-          orange: '#F97316',
-          'orange-deep': '#EA580C',
-          'orange-warm': '#FB923C',
-          white: '#FFFFFF',
-        },
-        bg: {
-          DEFAULT: 'var(--wp-bg)',
-          sidebar: 'var(--wp-bg-sidebar)',
-        },
-        surface: {
-          DEFAULT: 'var(--wp-surface)',
-          subtle: 'var(--wp-surface-subtle)',
-          hover: 'var(--wp-surface-hover)',
-        },
-        border: {
-          DEFAULT: 'var(--wp-border)',
-          strong: 'var(--wp-border-strong)',
-        },
-        ink: {
-          DEFAULT: 'var(--wp-text)',
-          muted: 'var(--wp-text-muted)',
-          subtle: 'var(--wp-text-subtle)',
-          inverse: 'var(--wp-text-inverse)',
-        },
-        primary: {
-          DEFAULT: 'var(--wp-primary)',
-          hover: 'var(--wp-primary-hover)',
-          fg: 'var(--wp-primary-fg)',
-          soft: 'var(--wp-primary-soft)',
-          'soft-fg': 'var(--wp-primary-soft-fg)',
-        },
-        secondary: {
-          DEFAULT: 'var(--wp-secondary)',
-          hover: 'var(--wp-secondary-hover)',
-          fg: 'var(--wp-secondary-fg)',
-          soft: 'var(--wp-secondary-soft)',
-          'soft-fg': 'var(--wp-secondary-soft-fg)',
-        },
-        warning: {
-          DEFAULT: 'var(--wp-warning)',
-          soft: 'var(--wp-warning-soft)',
-          'soft-fg': 'var(--wp-warning-soft-fg)',
-        },
-        success: {
-          DEFAULT: 'var(--wp-success)',
-          soft: 'var(--wp-success-soft)',
-          'soft-fg': 'var(--wp-success-soft-fg)',
-        },
-        danger: {
-          DEFAULT: 'var(--wp-danger)',
-          soft: 'var(--wp-danger-soft)',
-          'soft-fg': 'var(--wp-danger-soft-fg)',
-        },
-        gantt: {
-          active: 'var(--wp-gantt-active)',
-          synced: 'var(--wp-gantt-synced)',
-          milestone: 'var(--wp-gantt-milestone)',
-          neutral: 'var(--wp-gantt-neutral)',
-          today: 'var(--wp-gantt-today)',
+        woodstack: {
+          carbon: "#111318",
+          slate: "#1C2028",
+          "slate-border": "#252A34",
+          white: "#FFFFFF",
+          alabaster: "#FAFAFA",
+          soft: "#F4F4F5",
+          border: "#E4E4E7",
+          orange: "#F97316",
+          "orange-hover": "#EA580C",
+          "orange-highlight": "#FB923C",
+          "orange-tint": "#FFF7ED",
         },
       },
       fontFamily: {
-        display: ['"Plus Jakarta Sans"', '"Inter"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        sans: ['"Inter"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        display: ["Geist", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
+      },
+      letterSpacing: {
+        wordmark: "-0.035em",
       },
       borderRadius: {
-        sm: 'var(--wp-radius-sm)',
-        md: 'var(--wp-radius-md)',
-        lg: 'var(--wp-radius-lg)',
-        xl: 'var(--wp-radius-xl)',
-      },
-      boxShadow: {
-        xs: 'var(--wp-shadow-xs)',
-        sm: 'var(--wp-shadow-sm)',
-        md: 'var(--wp-shadow-md)',
-        lg: 'var(--wp-shadow-lg)',
+        "ws-sm": "6px",
+        "ws-md": "10px",
+        "ws-lg": "14px",
       },
     },
   },

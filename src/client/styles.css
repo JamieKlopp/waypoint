@@ -23,6 +23,14 @@
   font-display: swap;
   src: url("./fonts/PlusJakartaSansVariable.woff2") format("woff2");
 }
+/* W1 wordmark: Geist (SIL Open Font License 1.1), self-hosted. No CDN. */
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/GeistVariable.woff2") format("woff2");
+}
 @font-face {
   font-family: "JetBrains Mono";
   font-style: normal;
@@ -31,9 +39,9 @@
   src: url("./fonts/JetBrainsMonoVariable.woff2") format("woff2");
 }
 
-/* Woodstack default theme: Diamond Core IFR — Carbon & International Orange (S5 + P1).
+/* Woodstack default theme: T1 Architectural Slab + W1 Geist SemiBold wordmark — Carbon & International Orange (T1/W1 + P1).
    Carbon #111318, International Orange #F97316, Deep Orange #EA580C, Warm Orange #FB923C, Pure White #FFFFFF.
-   The --wp-* tokens mirror brand/tokens/tokens.css. A theme pack can override any of these custom
+   The --wp-* tokens are the runtime theme; brand/tokens/ holds the production kit tokens. A theme pack can override any of these custom
    properties, including the --wp-* ones (see ARCHITECTURE.md and docs/BRAND.md). */
 :root {
   /* Carbon & International Orange palette (P1) */
@@ -694,7 +702,7 @@ body.dragging { cursor: grabbing; }
 
 
 
-/* Instance logo (src/client/logotype.tsx): a pin mark plus the app name, or the theme pack's logo image. */
+/* Instance logo (src/client/logotype.tsx): the T1 mark plus the app name in the W1 wordmark, or the theme pack's logo image. */
 .wp-logotype {
   display: inline-flex;
   align-items: center;
@@ -709,6 +717,12 @@ body.dragging { cursor: grabbing; }
   white-space: nowrap;
 }
 .wp-logotype.wp-dark { color: var(--brand-black); }
+/* W1 wordmark: Geist SemiBold, -0.035em tracking. */
+.wp-logotype .wp-word {
+  font-family: var(--wp-font-wordmark, "Geist", "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
 .wp-mark { display: block; height: 30px; width: 30px; flex: 0 0 auto; }
 .wp-logotype.wp-stacked { flex-direction: column; height: auto; gap: 10px; font-size: 30px; }
 .wp-logotype.wp-stacked .wp-mark { height: 64px; width: 64px; }

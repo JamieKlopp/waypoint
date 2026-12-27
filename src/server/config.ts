@@ -120,7 +120,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     sessionDays: num(envGet(env, 'SESSION_DAYS'), 30),
     corsOrigins: list(envGet(env, 'CORS_ORIGINS')).map((o) => o.replace(/\/+$/, '')),
     cookieSecure: cookieSecureRaw === 'auto' ? 'auto' : bool(cookieSecureRaw, false),
-    trustProxy: bool(envGet(env, 'TRUST_PROXY'), false),
+    // Trust X-Real-IP / X-Forwarded-For from a reverse proxy (e.g. Caddy). WOODSTACK_/WAYPOINT_ win over plain TRUST_PROXY.
+    trustProxy: bool(envGet(env, 'TRUST_PROXY') ?? env.TRUST_PROXY, false),
     maxUploadMb: num(envGet(env, 'MAX_UPLOAD_MB'), 50),
     seed: (envGet(env, 'SEED') ?? 'sample').toLowerCase() === 'none' ? 'none' : 'sample',
     workspaceName: envGet(env, 'WORKSPACE_NAME') ?? 'Woodstack Workspace',

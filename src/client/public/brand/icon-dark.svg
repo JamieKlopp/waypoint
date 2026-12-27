@@ -1,12 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
-  <defs>
-    <radialGradient id="wp-bg-dark" cx="50%" cy="22%" r="80%">
-      <stop offset="0%" stop-color="#1D1F26"/>
-      <stop offset="100%" stop-color="#111318"/>
-    </radialGradient>
-  </defs>
-  <rect width="512" height="512" fill="url(#wp-bg-dark)"/>
-  <path d="M256 40 C268 184, 328 244, 472 256 C328 268, 268 328, 256 472 C244 328, 184 268, 40 256 C184 244, 244 184, 256 40 Z" fill="#FFFFFF"/>
-  <polygon points="256,192 320,256 256,320 192,256" fill="#111318"/>
-  <polygon points="256,214 298,256 256,298 214,256" fill="#F97316"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#111318"/>
+  <rect x="52" y="81" width="272" height="94" rx="10" fill="#F97316"/>
+  <rect x="120" y="209" width="340" height="94" rx="10" fill="#FFFFFF"/>
+  <rect x="52" y="337" width="340" height="94" rx="10" fill="#FFFFFF"/>
 </svg>

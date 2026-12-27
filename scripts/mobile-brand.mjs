@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Applies a Waypoint brand kit to the web app and the native iOS/Android shells.
 //
-//   npm run mobile:brand                       # uses brand/ (the checked-in Modern Chartroom kit tokens) and assets/
-//   npm run mobile:brand -- /path/to/kit       # copies a kit shaped like modern-chartroom-kit first
+//   npm run mobile:brand                       # uses brand/ (the checked-in Woodstack production kit tokens) and assets/
+//   npm run mobile:brand -- /path/to/kit       # copies a kit shaped like production-kit first
 //
 // A kit directory contains svg/, icons/ (with capacitor/ and social/), and tokens/.
 // Source images for @capacitor/assets live in assets/: icon-only.png, icon-foreground.png,
@@ -52,13 +52,13 @@ const args = [
   '--ios',
   '--android',
   '--iconBackgroundColor',
-  '#0F172A',
+  '#111318',
   '--iconBackgroundColorDark',
-  '#0F172A',
+  '#111318',
   '--splashBackgroundColor',
-  '#F8FAFC',
+  '#FAFAFA',
   '--splashBackgroundColorDark',
-  '#0F172A',
+  '#111318',
 ]
 const res = spawnSync('npx', args, { cwd: root, stdio: 'inherit' })
 process.exit(res.status ?? 1)

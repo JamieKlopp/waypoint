@@ -141,4 +141,4 @@ Woodstack is dual-licensed:
 - **Open source:** [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`).
 - **Commercial License:** available from **Klopp US LLC** (https://woodstack.ai) for organizations that want to use, modify, or host Woodstack without the AGPLv3 copyleft obligations. See [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
 
-The bundled fonts Plus Jakarta Sans, Inter, and JetBrains Mono are licensed separately under the SIL Open Font License 1.1.
+The bundled fonts Geist, Plus Jakarta Sans, Inter, and JetBrains Mono are licensed separately under the SIL Open Font License 1.1.

@@ -1,155 +1,55 @@
-/**
- * Woodstack — Carbon & International Orange Design Tokens (S5 + P1)
- * Copyright 2026 Klopp US LLC — GNU AGPLv3 + Commercial License.
- * Light (:root) and Dark (.dark, [data-theme="dark"]) CSS custom properties.
+/* Woodstack Brand Design Tokens — P1 Carbon & International Orange
+ * Mark: T1 Architectural Slab | Wordmark: W1 Geist SemiBold (-0.035em)
+ * Copyright 2026 Jamie Klopp — GNU AGPLv3 + Commercial License
  */
 
 :root {
-  color-scheme: light;
+  /* Core Palette */
+  --ws-carbon: #111318;
+  --ws-slate: #1C2028;
+  --ws-slate-border: #252A34;
+  --ws-white: #FFFFFF;
+  --ws-alabaster: #FAFAFA;
+  --ws-soft-surface: #F4F4F5;
+  --ws-border-light: #E4E4E7;
+  --ws-orange: #F97316;
+  --ws-orange-hover: #EA580C;
+  --ws-orange-highlight: #FB923C;
+  --ws-orange-tint: #FFF7ED;
 
-  /* Core Brand Palette */
-  --wp-carbon: #111318;
-  --wp-orange: #F97316;
-  --wp-orange-deep: #EA580C;
-  --wp-orange-warm: #FB923C;
-  --wp-white: #FFFFFF;
-
-  /* Surfaces */
-  --wp-bg: #FAFAFA;
-  --wp-bg-sidebar: #F4F4F5;
-  --wp-surface: #FFFFFF;
-  --wp-surface-subtle: #F4F4F5;
-  --wp-surface-hover: #E4E4E7;
-
-  /* Borders */
-  --wp-border: #E4E4E7;
-  --wp-border-strong: #D4D4D8;
-
-  /* Text / Ink */
-  --wp-text: #111318;
-  --wp-text-muted: #52525B;
-  --wp-text-subtle: #71717A;
-  --wp-text-inverse: #FFFFFF;
-
-  /* Primary Action (International Orange) */
-  --wp-primary: #F97316;
-  --wp-primary-hover: #EA580C;
-  --wp-primary-fg: #FFFFFF;
-  --wp-primary-soft: #FFF7ED;
-  --wp-primary-soft-fg: #C2410C;
-
-  /* Secondary / Warm Highlight */
-  --wp-secondary: #FB923C;
-  --wp-secondary-hover: #F97316;
-  --wp-secondary-fg: #111318;
-  --wp-secondary-soft: #FFEDD5;
-  --wp-secondary-soft-fg: #9A3412;
-
-  /* Warning / Milestone */
-  --wp-warning: #F59E0B;
-  --wp-warning-soft: #FFFBEB;
-  --wp-warning-soft-fg: #B45309;
-
-  /* Semantic Status */
-  --wp-success: #10B981;
-  --wp-success-soft: #ECFDF5;
-  --wp-success-soft-fg: #047857;
-  --wp-danger: #EF4444;
-  --wp-danger-soft: #FEF2F2;
-  --wp-danger-soft-fg: #B91C1C;
-
-  /* Gantt & Timeline Tracks */
-  --wp-gantt-active: #F97316;
-  --wp-gantt-synced: #52525B;
-  --wp-gantt-milestone: #EA580C;
-  --wp-gantt-neutral: #111318;
-  --wp-gantt-today: #F97316;
-  --wp-gantt-track-bg: #F4F4F5;
-
-  /* Focus Ring */
-  --wp-ring: #F97316;
+  /* Semantic Light Theme */
+  --ws-bg: #FAFAFA;
+  --ws-surface: #FFFFFF;
+  --ws-surface-subtle: #F4F4F5;
+  --ws-border: #E4E4E7;
+  --ws-text: #111318;
+  --ws-text-muted: #52525B;
+  --ws-accent: #F97316;
+  --ws-accent-hover: #EA580C;
+  --ws-accent-soft: #FFF7ED;
 
   /* Typography */
-  --wp-font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --wp-font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --wp-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --ws-font-display: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  --ws-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --ws-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --ws-wordmark-tracking: -0.035em;
 
   /* Radii */
-  --wp-radius-sm: 6px;
-  --wp-radius-md: 8px;
-  --wp-radius-lg: 12px;
-  --wp-radius-xl: 16px;
-  --wp-radius-pill: 9999px;
-
-  /* Shadows */
-  --wp-shadow-xs: 0 1px 2px rgba(17, 19, 24, 0.05);
-  --wp-shadow-sm: 0 2px 6px rgba(17, 19, 24, 0.07);
-  --wp-shadow-md: 0 8px 20px rgba(17, 19, 24, 0.09);
-  --wp-shadow-lg: 0 16px 36px rgba(17, 19, 24, 0.14);
+  --ws-radius-sm: 6px;
+  --ws-radius-md: 10px;
+  --ws-radius-lg: 14px;
+  --ws-radius-icon: 21.875%;
 }
 
-.dark,
-[data-theme="dark"] {
-  color-scheme: dark;
-
-  /* Surfaces (Carbon) */
-  --wp-bg: #111318;
-  --wp-bg-sidebar: #0D0F13;
-  --wp-surface: #1A1D24;
-  --wp-surface-subtle: #22262F;
-  --wp-surface-hover: #2A2F3A;
-
-  /* Borders */
-  --wp-border: #2A2F3A;
-  --wp-border-strong: #383E4D;
-
-  /* Text / Ink */
-  --wp-text: #FFFFFF;
-  --wp-text-muted: #A1A1AA;
-  --wp-text-subtle: #71717A;
-  --wp-text-inverse: #111318;
-
-  /* Primary Action (International Orange) */
-  --wp-primary: #F97316;
-  --wp-primary-hover: #FB923C;
-  --wp-primary-fg: #FFFFFF;
-  --wp-primary-soft: rgba(249, 115, 22, 0.18);
-  --wp-primary-soft-fg: #FDBA74;
-
-  /* Secondary / Warm Highlight */
-  --wp-secondary: #FB923C;
-  --wp-secondary-hover: #FDBA74;
-  --wp-secondary-fg: #111318;
-  --wp-secondary-soft: rgba(251, 146, 60, 0.16);
-  --wp-secondary-soft-fg: #FED7AA;
-
-  /* Warning / Milestone */
-  --wp-warning: #FBBF24;
-  --wp-warning-soft: rgba(251, 191, 36, 0.16);
-  --wp-warning-soft-fg: #FDE68A;
-
-  /* Semantic Status */
-  --wp-success: #34D399;
-  --wp-success-soft: rgba(52, 211, 153, 0.16);
-  --wp-success-soft-fg: #6EE7B7;
-  --wp-danger: #F87171;
-  --wp-danger-soft: rgba(248, 113, 113, 0.16);
-  --wp-danger-soft-fg: #FCA5A5;
-
-  /* Gantt & Timeline Tracks */
-  --wp-gantt-active: #F97316;
-  --wp-gantt-synced: #A1A1AA;
-  --wp-gantt-milestone: #FB923C;
-  --wp-gantt-neutral: #52525B;
-  --wp-gantt-today: #F97316;
-  --wp-gantt-track-bg: #22262F;
-
-  /* Focus Ring */
-  --wp-ring: #FB923C;
-
-  /* Shadows */
-  --wp-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --wp-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.36);
-  --wp-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --wp-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.58);
+[data-theme="dark"],
+.dark {
+  --ws-bg: #111318;
+  --ws-surface: #1C2028;
+  --ws-surface-subtle: #252A34;
+  --ws-border: #252A34;
+  --ws-text: #FFFFFF;
+  --ws-text-muted: #94A3B8;
+  --ws-accent: #F97316;
+  --ws-accent-hover: #FB923C;
+  --ws-accent-soft: rgba(249, 115, 22, 0.16);
 }
