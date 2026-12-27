@@ -22,7 +22,8 @@
     "mobile:sync": "npm run build && cap sync",
     "mobile:ios": "npm run build && cap sync ios && cap open ios",
     "mobile:android": "npm run build && cap sync android && cap open android",
-    "mobile:brand": "node scripts/mobile-brand.mjs"
+    "mobile:brand": "node scripts/mobile-brand.mjs",
+    "mcp": "node bin/waypoint-mcp.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
@@ -64,5 +65,8 @@
     "project-management",
     "self-hosted",
     "sqlite"
-  ]
+  ],
+  "bin": {
+    "waypoint-mcp": "./bin/waypoint-mcp.mjs"
+  }
 }

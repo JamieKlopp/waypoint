@@ -4797,3 +4797,20 @@ html.native-app input, html.native-app textarea, html.native-app select { font-s
     padding-bottom: var(--safe-bottom);
   }
 }
+
+/* AI Connectors panel */
+.ai-connectors { display: grid; gap: 18px; }
+.ai-connectors section { display: grid; gap: 10px; }
+.ai-connectors h3 { margin: 0; font-size: 15px; color: var(--ink, var(--wp-text)); }
+.ai-token-form { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; align-items: end; }
+.ai-token-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ai-token-table th, .ai-token-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, var(--wp-border)); }
+.ai-token-table tr.ai-revoked td { color: var(--ink-soft, var(--wp-text-muted)); text-decoration: line-through; }
+.ai-created { border: 1px solid var(--wp-signal-amber); background: var(--surface-subtle, var(--wp-surface-subtle)); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+.ai-created p { margin: 0; }
+.ai-error { color: var(--wp-danger); margin: 0; }
+.ai-copy { border: 1px solid var(--line, var(--wp-border)); border-radius: 10px; padding: 8px 10px; background: var(--surface-subtle, var(--wp-surface-subtle)); }
+.ai-copy-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ai-hint { font-size: 12px; margin: 2px 0 4px; }
+.ai-snippet { margin: 6px 0 0; padding: 8px; border-radius: 8px; background: var(--card, var(--wp-surface)); border: 1px solid var(--line, var(--wp-border)); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+@media (max-width: 640px) { .ai-token-form { grid-template-columns: 1fr; } .ai-token-table { display: block; overflow-x: auto; } }

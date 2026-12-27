@@ -59,6 +59,7 @@ npm run dev
 | `WAYPOINT_THEME_PACK` | unset | Path to a theme pack JSON file for instance branding. |
 | `WAYPOINT_AUTH_MODE` | `password` | `password`, or `header` behind a trusted reverse proxy. |
 | `WAYPOINT_BASE_PATH` | `/` | Serve under a sub-path. |
+| `WAYPOINT_PUBLIC_URL` | unset | Public address of this server, advertised in the OpenAPI spec and MCP discovery metadata. |
 | `WAYPOINT_AI_WEBHOOK_URL` / `WAYPOINT_AI_WEBHOOK_SECRET` | unset | AI Project Builder webhook. Off unless both are set. |
 | `WAYPOINT_FEEDBACK_WEBHOOK_URL` / `WAYPOINT_FEEDBACK_WEBHOOK_SECRET` | unset | Called when feedback is submitted. Off unless both are set. |
 | `WAYPOINT_SYNC_WEBHOOK_URL` / `WAYPOINT_SYNC_WEBHOOK_SECRET` | unset | Called when a Miro sync is requested. Off unless both are set. |
@@ -70,6 +71,10 @@ See `.env.example` for the full list.
 ## Instance branding and theme packs
 
 Set `WAYPOINT_APP_NAME` and `WAYPOINT_APP_TAGLINE` to rename an install. For logos, colors, and extra board themes, point `WAYPOINT_THEME_PACK` at a JSON file. Assets named in that file are served from `/branding/...`. A sample pack is in `examples/theme-pack`. Details are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## AI agent connectors
+
+Waypoint ships with a built-in [Model Context Protocol](docs/AI-CONNECTORS.md) server (`/mcp`, plus a stdio bridge), an OpenAPI 3.1 spec (`/api/openapi.json`), and scoped API tokens, so Grok Bot, Gemini, Meta Muse, Claude, ChatGPT, Cursor, and other agents can read and update boards. Create tokens from the account menu under **AI Connectors**. See [docs/AI-CONNECTORS.md](docs/AI-CONNECTORS.md).
 
 ## AI Project Builder
 

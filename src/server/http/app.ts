@@ -25,6 +25,8 @@ import {
   writeSessionCookie,
 } from '../auth'
 import { corsMiddleware } from './cors'
+import { requireWriteScope } from '../services/apiTokens'
+import { registerConnectorRoutes } from './connectors'
 import { memberDto, listMembers, updateMember, updateOwnProfile, createMember, getMember } from '../services/members'
 import { AVATAR_MAX_BYTES, avatarEditInfo, clearAvatar, openAvatar, openAvatarOriginal, setAvatar } from '../services/avatars'
 import { THUMBNAIL_MAX_BYTES, clearBoardThumbnail, openBoardThumbnail, setBoardThumbnail, setBoardThumbnailUrl } from '../services/boardThumbnails'
@@ -200,6 +202,24 @@ export function createApp(ctx: Ctx) {
       c.set('auth', { gate: false, member: null, sessionId: null })
     } else {
       c.set('auth', resolveAuth(ctx, c))
+    }
+    // Scoped API tokens (AI agent connectors): read tokens may only read, and no API token may
+    // manage tokens, passwords, or sessions. /mcp checks scopes per tool instead of per method.
+    const apiAuth = c.get('auth')
+    if (apiAuth?.apiToken && rel !== '/mcp') {
+      if (rel === '/api/tokens' || rel.startsWith('/api/tokens/')) {
+        throw forbidden('Sign in to Waypoint to manage API tokens. API tokens cannot be used for this.')
+      }
+      if (
+        rel === '/api/account/password' ||
+        rel === '/api/session/identity' ||
+        rel === '/logout' ||
+        /^\/api\/(admin\/)?(members|users)\/[^/]+\/password$/.test(rel)
+      ) {
+        throw forbidden('Sign in to Waypoint to change passwords or sessions. API tokens cannot be used for this.')
+      }
+      const safe = c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS'
+      if (!safe) requireWriteScope(apiAuth.apiToken.scopes)
     }
     // 'Match thumbnail' palettes are read from disk once per thumbnail and cached; warm them before board data is built.
     if (rel.startsWith('/api/') || rel.startsWith('/embed/api/')) await warmThumbnailThemes(ctx)
@@ -1649,6 +1669,8 @@ export function createApp(ctx: Ctx) {
     const board = resolveEmbedBoard(ctx, embedToken(c), c.req.param('boardId'))
     return sendOpened(c, openEmbedFile(ctx, board, c.req.param('id')), false)
   })
+
+  registerConnectorRoutes(app, ctx)
 
   app.notFound((c) => {
     const rel = relativePath(c.req.path, ctx.config.basePath)

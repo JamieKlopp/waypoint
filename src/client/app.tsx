@@ -27,6 +27,7 @@ import { BellIcon, NotificationBubbles } from './notificationBubbleView'
 import { NOTIFICATIONS_OPEN_EVENT, badgeText } from './notificationBubbles'
 import { ServerConnectScreen, ServerSwitchLink, forgetServer, useServerUrl } from './serverConnect'
 import { isNativeApp } from './serverUrl'
+import { AiConnectorsDialog } from './aiConnectors'
 
 export function App() {
   const route = useRoute()
@@ -267,6 +268,7 @@ function Shell({ onSwitchServer }: { onSwitchServer: () => void }) {
   const searchRef = useRef<HTMLInputElement>(null)
   const [switching, setSwitching] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
+  const [aiConnectorsOpen, setAiConnectorsOpen] = useState(false)
   const [managingInvites, setManagingInvites] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   useEffect(() => {
@@ -373,6 +375,7 @@ function Shell({ onSwitchServer }: { onSwitchServer: () => void }) {
               {me.role === 'admin' && <MenuItem onClick={() => setManagingInvites(true)}>People &amp; Invites</MenuItem>}
               {me.role === 'admin' && <MenuItem onClick={() => go('admin')}>Admin Console</MenuItem>}
               <MenuItem onClick={() => go('import')}>Import a board</MenuItem>
+              <MenuItem onClick={() => setAiConnectorsOpen(true)}>AI Connectors</MenuItem>
               {session?.jira && me.role === 'admin' && <MenuItem onClick={() => go('jira')}>Jira</MenuItem>}
               {session?.authMode === 'password' && (
                 <MenuItem onClick={() => setChangingPassword(true)}>
@@ -428,6 +431,7 @@ function Shell({ onSwitchServer }: { onSwitchServer: () => void }) {
           }}
         />
       )}
+      {aiConnectorsOpen && me && <AiConnectorsDialog onClose={() => setAiConnectorsOpen(false)} />}
       {changingPassword && session?.authMode === 'password' && me && (
         <ChangePasswordDialog
           hasPassword={!!me.hasPassword}

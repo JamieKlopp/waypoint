@@ -33,6 +33,8 @@ export interface Config {
   }
   loginRateLimit: { attempts: number; windowMinutes: number }
   version: string
+  /** Public base URL of this server (WAYPOINT_PUBLIC_URL), used in OpenAPI and connector discovery. */
+  publicUrl: string | null
   jira: {
     baseUrl: string | null
     email: string | null
@@ -129,6 +131,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
       windowMinutes: num(env.WAYPOINT_LOGIN_WINDOW_MINUTES, 15),
     },
     version: env.WAYPOINT_VERSION ?? '0.1.0',
+    publicUrl: env.WAYPOINT_PUBLIC_URL?.trim().replace(/\/+$/, '') || null,
     jira: jiraConfig(env),
     ...overrides,
   }

@@ -9,6 +9,7 @@ import { randomToken, sha256 } from './util/ids'
 import { normalizeUsername } from '../shared/mentions'
 import { createMember, findMemberByEmail, findMemberByUsername, getMember, normalizeEmail } from './services/members'
 import type { MemberRow } from './services/rows'
+import { isApiToken, resolveApiToken, type ApiScope } from './services/apiTokens'
 
 const SCRYPT_N = 16384
 const SCRYPT_R = 8
@@ -220,9 +221,25 @@ export interface AuthState {
   gate: boolean
   member: MemberRow | null
   sessionId: string | null
+  /** Set when the request authenticated with a scoped API token (AI agent connectors) instead of a session. */
+  apiToken?: { id: string; scopes: ApiScope[] } | null
+}
+
+/** Reads only the Authorization header, used to spot API tokens before session or header auth. */
+export function bearerCredential(c: Context): string | undefined {
+  const header = c.req.header('authorization')
+  if (!header) return undefined
+  const match = /^Bearer\s+(\S+)$/i.exec(header.trim())
+  return match && TOKEN_SHAPE.test(match[1]) ? match[1] : undefined
 }
 
 export function resolveAuth(ctx: Ctx, c: Context): AuthState {
+  const bearer = bearerCredential(c)
+  if (isApiToken(bearer)) {
+    const resolved = resolveApiToken(ctx, bearer!)
+    if (!resolved) return { gate: false, member: null, sessionId: null, apiToken: null }
+    return { gate: true, member: resolved.member, sessionId: null, apiToken: { id: resolved.id, scopes: resolved.scopes } }
+  }
   if (ctx.config.authMode === 'header') {
     const member = memberFromHeader(ctx, peerIp(c), (name) => c.req.header(name))
     return { gate: !!member, member, sessionId: null }

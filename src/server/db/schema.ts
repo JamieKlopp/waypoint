@@ -487,6 +487,22 @@ const MIGRATIONS: string[] = [
   CREATE INDEX card_dependencies_pred ON card_dependencies(predecessor_card_id);
   CREATE INDEX card_dependencies_succ ON card_dependencies(successor_card_id);
   `,
+  `
+  -- Scoped API tokens for AI agent connectors (migration 16). Only a SHA-256 hash of each token is stored.
+  CREATE TABLE api_tokens (
+    id TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    token_prefix TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    scopes TEXT NOT NULL DEFAULT '["read"]',
+    last_used_at TEXT,
+    expires_at TEXT,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX api_tokens_member ON api_tokens(member_id, created_at);
+  `,
 ]
 
 /** Migrations (0-based index) that rebuild tables and must run with foreign keys switched off. */
