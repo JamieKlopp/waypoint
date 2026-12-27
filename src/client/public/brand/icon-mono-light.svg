@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
   <defs>
-    <mask id="mc-mono-cut-l">
+    <mask id="wp-mono-cut-light">
       <rect width="512" height="512" fill="#FFFFFF"/>
-      <circle cx="256" cy="256" r="40" fill="#000000"/>
+      <polygon points="256,188 324,256 256,324 188,256" fill="#000000"/>
     </mask>
   </defs>
-  <path d="M256 64 Q256 256 448 256 Q256 256 256 448 Q256 256 64 256 Q256 256 256 64 Z" fill="#F8FAFC" mask="url(#mc-mono-cut-l)"/>
-  <circle cx="256" cy="256" r="22" fill="#F8FAFC"/>
+  <path d="M256 32 C269 182, 330 243, 480 256 C330 269, 269 330, 256 480 C243 330, 182 269, 32 256 C182 243, 243 182, 256 32 Z" fill="#FFFFFF" mask="url(#wp-mono-cut-light)"/>
+  <polygon points="256,212 300,256 256,300 212,256" fill="#FFFFFF"/>
 </svg>

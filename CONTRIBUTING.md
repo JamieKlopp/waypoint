@@ -1,4 +1,4 @@
-# Contributing to Waypoint
+# Contributing to Woodstack
 
 Thanks for helping. Bug reports, fixes, docs, and features are welcome.
 
@@ -31,4 +31,4 @@ Look for issues labeled `good first issue`.
 
 ## Contributor License
 
-By submitting a pull request or other contribution, you agree that you have the right to submit it, and you grant Jamie Klopp a perpetual, worldwide, non-exclusive license to use, modify, distribute, and re-license your contribution as part of Waypoint under both the GNU AGPLv3 and Waypoint's Commercial License (see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)). You keep the copyright in your contribution.
+By submitting a pull request or other contribution, you agree that you have the right to submit it, and you grant Klopp US LLC a perpetual, worldwide, non-exclusive license to use, modify, distribute, and re-license your contribution as part of Woodstack under both the GNU AGPLv3 and Woodstack's Commercial License (see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)). You keep the copyright in your contribution.

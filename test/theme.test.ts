@@ -26,7 +26,7 @@ const patch = (body: unknown): RequestInit => ({
 
 describe('built-in palette', () => {
   it('ships a neutral default theme and no instance themes', () => {
-    expect(BOARD_THEMES.default.name).toBe('Waypoint Default')
+    expect(BOARD_THEMES.default.name).toBe('Woodstack Default')
     expect(BOARD_THEME_KEYS).not.toContain('brand')
     expect(boardTheme(null)).toBe('default')
     expect(boardTheme('other')).toBe('default')

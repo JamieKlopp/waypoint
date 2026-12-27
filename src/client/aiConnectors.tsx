@@ -142,7 +142,7 @@ export function AiConnectorsDialog({ onClose, isAdmin = false }: { onClose: () =
       ) : (
       <div className="ai-connectors">
         <p className="muted">
-          Connect AI agents such as Grok Bot, Gemini, Meta Muse, Claude, ChatGPT, and Cursor to this Waypoint server. Create a scoped API
+          Connect AI agents such as Grok Bot, Gemini, Meta Muse, Claude, ChatGPT, and Cursor to this Woodstack server. Create a scoped API
           token, then paste one of the connection snippets below into your agent.
         </p>
 

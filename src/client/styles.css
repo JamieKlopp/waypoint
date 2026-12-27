@@ -31,43 +31,50 @@
   src: url("./fonts/JetBrainsMonoVariable.woff2") format("woff2");
 }
 
-/* Waypoint default theme: Modern Chartroom.
-   Deep Navy #0F172A, Compass Blue #2563EB, Sky Cyan #0EA5E9, Alabaster #F8FAFC, Signal Amber #F59E0B.
+/* Woodstack default theme: Diamond Core IFR — Carbon & International Orange (S5 + P1).
+   Carbon #111318, International Orange #F97316, Deep Orange #EA580C, Warm Orange #FB923C, Pure White #FFFFFF.
    The --wp-* tokens mirror brand/tokens/tokens.css. A theme pack can override any of these custom
    properties, including the --wp-* ones (see ARCHITECTURE.md and docs/BRAND.md). */
 :root {
-  /* Modern Chartroom palette */
-  --wp-navy: #0f172a;
-  --wp-compass-blue: #2563eb;
-  --wp-sky-cyan: #0ea5e9;
-  --wp-alabaster: #f8fafc;
-  --wp-signal-amber: #f59e0b;
-  --wp-bg: #f8fafc;
-  --wp-bg-sidebar: #f1f5f9;
+  /* Carbon & International Orange palette (P1) */
+  --wp-carbon: #111318;
+  --wp-orange: #f97316;
+  --wp-orange-deep: #ea580c;
+  --wp-orange-warm: #fb923c;
+  --wp-white: #ffffff;
+  /* Legacy token aliases preserved for theme-pack compatibility */
+  --wp-navy: var(--wp-carbon);
+  --wp-compass-blue: var(--wp-orange);
+  --wp-sky-cyan: var(--wp-orange-warm);
+  --wp-alabaster: #fafafa;
+  --wp-signal-amber: var(--wp-orange);
+
+  --wp-bg: #fafafa;
+  --wp-bg-sidebar: #f4f4f5;
   --wp-surface: #ffffff;
-  --wp-surface-subtle: #f8fafc;
-  --wp-surface-hover: #f1f5f9;
-  --wp-border: #e2e8f0;
-  --wp-border-strong: #cbd5e1;
-  --wp-text: #0f172a;
-  --wp-text-muted: #475569;
-  --wp-text-subtle: #64748b;
-  --wp-primary: #2563eb;
-  --wp-primary-hover: #1d4ed8;
-  --wp-secondary: #0ea5e9;
+  --wp-surface-subtle: #f4f4f5;
+  --wp-surface-hover: #e4e4e7;
+  --wp-border: #e4e4e7;
+  --wp-border-strong: #d4d4d8;
+  --wp-text: #111318;
+  --wp-text-muted: #52525b;
+  --wp-text-subtle: #71717a;
+  --wp-primary: #f97316;
+  --wp-primary-hover: #ea580c;
+  --wp-secondary: #fb923c;
   --wp-warning: #f59e0b;
   --wp-success: #10b981;
   --wp-danger: #ef4444;
-  --wp-ring: #2563eb;
+  --wp-ring: #f97316;
 
   /* Brand palette. --brand-yellow is the accent slot (kept as a stable token name for theme packs). */
-  --brand-yellow: var(--wp-compass-blue); /* Compass Blue accent */
-  --brand-black: var(--wp-navy); /* Deep Navy ink */
+  --brand-yellow: var(--wp-orange); /* International Orange accent */
+  --brand-black: var(--wp-carbon); /* Carbon ink */
   --brand-white: #ffffff;
-  --brand-neutral: var(--wp-bg); /* Alabaster canvas */
+  --brand-neutral: var(--wp-bg); /* Clean neutral canvas */
   --brand-gray: var(--wp-border);
   --brand-gray-mid: var(--wp-text-subtle);
-  --brand-gray-dark: #334155;
+  --brand-gray-dark: #52525b;
 
   --paper: var(--brand-neutral);
   --paper-2: var(--brand-gray);
@@ -78,7 +85,7 @@
   --line-strong: var(--brand-gray-mid); /* control borders: 4.5:1 on white */
   --accent: var(--brand-yellow);
   --accent-deep: var(--brand-black);
-  --accent-soft: rgba(37, 99, 235, 0.16);
+  --accent-soft: rgba(249, 115, 22, 0.16);
   --on-accent: var(--brand-white);
   --danger: #a3261e;
   --warn: #6b4a00;

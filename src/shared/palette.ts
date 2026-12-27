@@ -76,7 +76,7 @@ export interface BoardThemeInfo {
 }
 
 export const BOARD_THEMES: Record<string, BoardThemeInfo> = {
-  default: { name: 'Waypoint Default', mood: 'Clean Neutral', canvas: null, preview: { bg: '#f6f5f2', list: '#e6e8ee', card: '#ffffff', accent: '#4f46e5' } },
+  default: { name: 'Woodstack Default', mood: 'Carbon & Orange', canvas: null, preview: { bg: '#fafafa', list: '#f4f4f5', card: '#ffffff', accent: '#f97316' } },
   cobalt: { name: 'Electric Cobalt', mood: 'Vibrant', canvas: '#dbe6fb', preview: { bg: '#dbe6fb', list: '#c9d9f7', card: '#ffffff', accent: '#1d4ed8' } },
   coral: { name: 'Sunset Coral', mood: 'Vibrant', canvas: '#ffd9cc', preview: { bg: '#ffd9cc', list: '#ffc9b8', card: '#fffaf8', accent: '#c2331f' } },
   terracotta: { name: 'Terracotta & Sage', mood: 'Earthy', canvas: '#e9dccb', preview: { bg: '#e9dccb', list: '#dccbb5', card: '#fdf9f3', accent: '#9c4a2b' } },

@@ -1,3 +1,4 @@
+import { envGet } from '../config'
 // On-demand "Sync Miro" for boards that are kept in step with a Miro board
 // (listed in WAYPOINT_SYNC_BOARD_IDS). A click asks the on-demand sync routine
 // to run the two-way sync; the sync script then reports back on the localhost-only
@@ -9,7 +10,7 @@ import type { Ctx } from '../context'
 
 /** Boards with on-demand Miro sync, from WAYPOINT_SYNC_BOARD_IDS (comma-separated board ids). Empty by default. */
 export function miroSyncBoardIds(env: NodeJS.ProcessEnv = process.env): string[] {
-  return (env.WAYPOINT_SYNC_BOARD_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  return (envGet(env, 'SYNC_BOARD_IDS') ?? '').split(',').map((s) => s.trim()).filter(Boolean)
 }
 export const MIRO_SYNC_WEBHOOK_TIMEOUT_MS = 5000
 export const MIRO_SYNC_COOLDOWN_MS = 15_000
@@ -107,7 +108,7 @@ export function getMiroSyncStatus(boardId: string, now = Date.now()): MiroSyncSt
 }
 
 function webhookSecret(env: NodeJS.ProcessEnv): string | null {
-  const secret = env.WAYPOINT_SYNC_WEBHOOK_SECRET
+  const secret = envGet(env, 'SYNC_WEBHOOK_SECRET')
   return secret && secret.trim() ? secret : null
 }
 
@@ -117,9 +118,9 @@ function webhookSecret(env: NodeJS.ProcessEnv): string | null {
  * There is no default URL: the push is off unless WAYPOINT_SYNC_WEBHOOK_URL is set.
  */
 export function resolveMiroSyncWebhookUrl(env: NodeJS.ProcessEnv = process.env): string | null {
-  if (env.WAYPOINT_SYNC_WEBHOOK_DISABLED === '1') return null
+  if (envGet(env, 'SYNC_WEBHOOK_DISABLED') === '1') return null
   if (!webhookSecret(env)) return null
-  const configured = env.WAYPOINT_SYNC_WEBHOOK_URL
+  const configured = envGet(env, 'SYNC_WEBHOOK_URL')
   if (configured !== undefined) {
     const trimmed = configured.trim()
     return trimmed ? trimmed : null

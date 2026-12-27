@@ -1,18 +1,18 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
-// Native shells for Waypoint. The web client is bundled into the app (webDir) and connects to
-// whichever self-hosted Waypoint server the user enters on first launch. See docs/MOBILE.md.
+// Native shells for Woodstack. The web client is bundled into the app (webDir) and connects to
+// whichever self-hosted Woodstack server the user enters on first launch. See docs/MOBILE.md.
 const config: CapacitorConfig = {
   appId: 'app.waypoint.board',
-  appName: 'Waypoint',
+  appName: 'Woodstack',
   webDir: 'dist/public',
-  backgroundColor: '#0F172A',
+  backgroundColor: '#111318',
   ios: {
     contentInset: 'never',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#111318',
   },
   android: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#111318',
     // Self-hosted servers on a LAN are often plain http. The WebView still prefers https.
     allowMixedContent: true,
   },
@@ -24,12 +24,12 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchAutoHide: true,
       launchShowDuration: 600,
-      backgroundColor: '#0F172A',
+      backgroundColor: '#111318',
       showSpinner: false,
     },
     StatusBar: {
       style: 'DARK',
-      backgroundColor: '#0F172A',
+      backgroundColor: '#111318',
       overlaysWebView: true,
     },
     Keyboard: {

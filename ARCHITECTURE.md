@@ -1,25 +1,25 @@
 # Architecture
 
-Waypoint is one Node.js process.
+Woodstack is one Node.js process.
 
 - `src/server`: Hono HTTP server, SQLite storage (`node:sqlite`), authentication, and services for boards, cards, timelines, invites, feedback, and webhooks.
 - `src/client`: React and Vite single-page app.
 - `src/shared`: types and logic shared by server and client, including scheduling, dependencies, palettes, and branding.
 - `dist/server.mjs`: bundled server. `dist/public`: built client.
 
-Data lives in `WAYPOINT_DATA_DIR` (default `./data`): `waypoint.db` plus uploaded files. Schema changes are ordered migrations in `src/server/db/schema.ts`.
+Data lives in `WOODSTACK_DATA_DIR` (default `./data`): `waypoint.db` plus uploaded files. Schema changes are ordered migrations in `src/server/db/schema.ts`.
 
 Live updates use server-sent events.
 
 ## Instance branding and theme packs
 
-The core ships a neutral Waypoint look. A deployment can rebrand it without changing core code.
+The core ships a neutral Woodstack look. A deployment can rebrand it without changing core code.
 
-1. `WAYPOINT_APP_NAME` sets the app name everywhere it appears: UI, page titles, sign-in, invites, and the web manifest.
-2. `WAYPOINT_APP_TAGLINE` sets the short description.
-3. `WAYPOINT_THEME_PACK` points to a JSON file. Files it references must sit in the same directory or below it, and are served at `/branding/<file>`.
+1. `WOODSTACK_APP_NAME` sets the app name everywhere it appears: UI, page titles, sign-in, invites, and the web manifest.
+2. `WOODSTACK_APP_TAGLINE` sets the short description.
+3. `WOODSTACK_THEME_PACK` points to a JSON file. Files it references must sit in the same directory or below it, and are served at `/branding/<file>`.
 
-Environment variables override the same fields in the pack.
+Environment variables override the same fields in the pack. Legacy `WAYPOINT_*` environment variable names remain supported as fallbacks.
 
 The browser reads the resolved branding from `GET /api/branding` before it renders. The server injects the app name, theme color, root tokens, and pack stylesheet into `index.html`, and builds `/manifest.webmanifest` from the branding.
 

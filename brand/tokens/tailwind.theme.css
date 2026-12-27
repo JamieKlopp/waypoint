@@ -1,6 +1,6 @@
 /**
- * Waypoint — Modern Chartroom Tailwind CSS v4 Theme
- * License: AGPL-3.0-only (Commercial License available; see COMMERCIAL-LICENSE.md)
+ * Woodstack — Carbon & International Orange Tailwind CSS v4 Theme
+ * Copyright 2026 Klopp US LLC — GNU AGPLv3 + Commercial License.
  *
  * Usage:
  *   @import "tailwindcss";
@@ -12,11 +12,11 @@
 
 @theme {
   /* Static Brand Swatches */
-  --color-wp-navy: #0F172A;
-  --color-wp-compass: #2563EB;
-  --color-wp-cyan: #0EA5E9;
-  --color-wp-alabaster: #F8FAFC;
-  --color-wp-amber: #F59E0B;
+  --color-wp-carbon: #111318;
+  --color-wp-orange: #F97316;
+  --color-wp-orange-deep: #EA580C;
+  --color-wp-orange-warm: #FB923C;
+  --color-wp-white: #FFFFFF;
 
   /* Semantic Theme-Aware Colors (driven by tokens.css) */
   --color-bg: var(--wp-bg);

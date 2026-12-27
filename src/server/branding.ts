@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { envGet } from './config'
 import {
   DEFAULT_BRANDING,
   applyBranding,
@@ -99,7 +100,7 @@ export function loadBranding(env: NodeJS.ProcessEnv = process.env): LoadedBrandi
   const palette: LoadedBranding['palette'] = {}
   const files = new Map<string, string>()
 
-  const packPath = env.WAYPOINT_THEME_PACK?.trim()
+  const packPath = envGet(env, 'THEME_PACK')?.trim()
   if (packPath) {
     const full = path.resolve(packPath)
     try {
@@ -187,8 +188,8 @@ export function loadBranding(env: NodeJS.ProcessEnv = process.env): LoadedBrandi
   }
 
   // Environment variables win over the pack, so one pack can serve several named installs.
-  branding.appName = str(env.WAYPOINT_APP_NAME, 60) ?? branding.appName
-  branding.tagline = str(env.WAYPOINT_APP_TAGLINE, 200) ?? branding.tagline
+  branding.appName = str(envGet(env, 'APP_NAME'), 60) ?? branding.appName
+  branding.tagline = str(envGet(env, 'APP_TAGLINE'), 200) ?? branding.tagline
 
   applyBranding(branding, palette)
   if (palette.defaultTokens) THEME_PRESET_TOKENS.default = palette.defaultTokens

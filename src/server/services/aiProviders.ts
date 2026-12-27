@@ -1,3 +1,4 @@
+import { envGet } from '../config'
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto'
 import type { Ctx } from '../context'
 import { badRequest } from '../util/errors'
@@ -75,12 +76,14 @@ let warnedFallback = false
 const derivedKeys = new Map<string, Buffer>()
 
 export interface EncryptionSecretInfo {
-  source: 'WAYPOINT_ENCRYPTION_KEY' | 'WAYPOINT_SESSION_SECRET' | 'dev-fallback'
+  source: 'WOODSTACK_ENCRYPTION_KEY' | 'WOODSTACK_SESSION_SECRET' | 'WAYPOINT_ENCRYPTION_KEY' | 'WAYPOINT_SESSION_SECRET' | 'dev-fallback'
   warning: string | null
 }
 
 export function encryptionSecretInfo(env: NodeJS.ProcessEnv = process.env): EncryptionSecretInfo {
+  if ((env.WOODSTACK_ENCRYPTION_KEY ?? '').trim()) return { source: 'WOODSTACK_ENCRYPTION_KEY', warning: null }
   if ((env.WAYPOINT_ENCRYPTION_KEY ?? '').trim()) return { source: 'WAYPOINT_ENCRYPTION_KEY', warning: null }
+  if ((env.WOODSTACK_SESSION_SECRET ?? '').trim()) return { source: 'WOODSTACK_SESSION_SECRET', warning: null }
   if ((env.WAYPOINT_SESSION_SECRET ?? '').trim()) return { source: 'WAYPOINT_SESSION_SECRET', warning: null }
   return {
     source: 'dev-fallback',
@@ -92,7 +95,9 @@ export function encryptionSecretInfo(env: NodeJS.ProcessEnv = process.env): Encr
 function encryptionKey(env: NodeJS.ProcessEnv): Buffer {
   const info = encryptionSecretInfo(env)
   let secret: string
-  if (info.source === 'WAYPOINT_ENCRYPTION_KEY') secret = env.WAYPOINT_ENCRYPTION_KEY!.trim()
+  if (info.source === 'WOODSTACK_ENCRYPTION_KEY') secret = env.WOODSTACK_ENCRYPTION_KEY!.trim()
+  else if (info.source === 'WAYPOINT_ENCRYPTION_KEY') secret = env.WAYPOINT_ENCRYPTION_KEY!.trim()
+  else if (info.source === 'WOODSTACK_SESSION_SECRET') secret = env.WOODSTACK_SESSION_SECRET!.trim()
   else if (info.source === 'WAYPOINT_SESSION_SECRET') secret = env.WAYPOINT_SESSION_SECRET!.trim()
   else {
     secret = DEV_FALLBACK_SECRET
@@ -192,7 +197,7 @@ function cleanModel(raw: unknown): string | null {
 }
 
 function envProvider(env: NodeJS.ProcessEnv): AiProviderId | null {
-  const raw = (env.WAYPOINT_AI_PROVIDER ?? '').trim().toLowerCase()
+  const raw = (envGet(env, 'AI_PROVIDER') ?? '').trim().toLowerCase()
   if (!raw) return null
   return (AI_PROVIDERS as string[]).includes(raw) ? (raw as AiProviderId) : null
 }
@@ -227,9 +232,9 @@ export function resolveAiProvider(ctx: Ctx, env: NodeJS.ProcessEnv = process.env
   const fromEnv = envProvider(env)
   if (fromEnv) {
     const meta = providerMeta(fromEnv)
-    const apiKey = (env.WAYPOINT_AI_API_KEY ?? '').trim() || null
+    const apiKey = (envGet(env, 'AI_API_KEY') ?? '').trim() || null
     let baseUrl = meta.defaultBaseUrl
-    const envBase = (env.WAYPOINT_AI_BASE_URL ?? '').trim()
+    const envBase = (envGet(env, 'AI_BASE_URL') ?? '').trim()
     if (envBase && fromEnv === 'ollama') {
       try {
         baseUrl = normalizeBaseUrl(envBase)
@@ -239,7 +244,7 @@ export function resolveAiProvider(ctx: Ctx, env: NodeJS.ProcessEnv = process.env
     }
     let model = meta.defaultModel
     try {
-      model = cleanModel(env.WAYPOINT_AI_MODEL) ?? meta.defaultModel
+      model = cleanModel(envGet(env, 'AI_MODEL')) ?? meta.defaultModel
     } catch {
       model = meta.defaultModel
     }

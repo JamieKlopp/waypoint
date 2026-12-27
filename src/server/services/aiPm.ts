@@ -1,3 +1,4 @@
+import { envGet } from '../config'
 import { createHmac } from 'node:crypto'
 import type { Ctx } from '../context'
 import type { AiPmJob, AiPmJobStatus, CardDependency, DependencyType } from '../../shared/types'
@@ -112,15 +113,15 @@ export const DEFAULT_AI_WEBHOOK_SIGNATURE_HEADER = 'X-Waypoint-Signature'
  * whose receiver expects a different header name can keep it. Invalid names fall back to the default.
  */
 export function aiPmSignatureHeaderName(env: NodeJS.ProcessEnv = process.env): string {
-  const raw = (env.WAYPOINT_AI_WEBHOOK_SIGNATURE_HEADER ?? '').trim()
+  const raw = (envGet(env, 'AI_WEBHOOK_SIGNATURE_HEADER') ?? '').trim()
   return /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$/.test(raw) ? raw : DEFAULT_AI_WEBHOOK_SIGNATURE_HEADER
 }
 
 export function resolveAiPmWebhookConfig(env: NodeJS.ProcessEnv = process.env): { url: string; secret: string } | null {
-  if (env.WAYPOINT_AI_WEBHOOK_DISABLED === '1') return null
-  const secret = (env.WAYPOINT_AI_WEBHOOK_SECRET ?? '').trim()
+  if (envGet(env, 'AI_WEBHOOK_DISABLED') === '1') return null
+  const secret = (envGet(env, 'AI_WEBHOOK_SECRET') ?? '').trim()
   if (!secret) return null
-  const explicitUrl = env.WAYPOINT_AI_WEBHOOK_URL?.trim()
+  const explicitUrl = envGet(env, 'AI_WEBHOOK_URL')?.trim()
   if (explicitUrl === '') return null
   if (!explicitUrl) return null
   return { url: explicitUrl, secret }

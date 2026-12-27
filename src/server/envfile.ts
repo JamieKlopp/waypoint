@@ -25,10 +25,11 @@ export function loadDotEnv(file = path.resolve(process.cwd(), '.env')): void {
 }
 
 export async function readSecretFromEnvOrStdin(): Promise<string> {
+  if (process.env.WOODSTACK_PASSWORD) return process.env.WOODSTACK_PASSWORD
   if (process.env.WAYPOINT_PASSWORD) return process.env.WAYPOINT_PASSWORD
   if (process.stdin.isTTY) {
     throw new Error(
-      "Set WAYPOINT_PASSWORD or pipe the password on stdin.\nExample: WAYPOINT_PASSWORD='a long secret' npm run hash-password",
+      "Set WOODSTACK_PASSWORD (or WAYPOINT_PASSWORD) or pipe the password on stdin.\nExample: WOODSTACK_PASSWORD='a long secret' npm run hash-password",
     )
   }
   const chunks: Buffer[] = []

@@ -15,14 +15,14 @@ const VERSION = '0.1.0'
 
 const HELP = `waypoint-mcp ${VERSION}
 
-MCP stdio bridge for a Waypoint server.
+MCP stdio bridge for a Woodstack server.
 
 Usage:
   waypoint-mcp [--url <WAYPOINT_URL>] [--help] [--version]
 
 Environment:
-  WAYPOINT_URL         Base URL of your Waypoint server (required)
-  WAYPOINT_API_TOKEN   Scoped API token starting with wp_ (required)
+  WOODSTACK_URL        Base URL of your Woodstack server (required; WAYPOINT_URL also supported)
+  WOODSTACK_API_TOKEN  Scoped API token starting with wp_ (required; WAYPOINT_API_TOKEN also supported)
 
 Example MCP client config:
   {
@@ -47,8 +47,8 @@ if (args.includes('--version') || args.includes('-v')) {
 }
 
 const urlFlag = args.indexOf('--url')
-const baseUrl = (urlFlag >= 0 ? args[urlFlag + 1] : process.env.WAYPOINT_URL || '').trim().replace(/\/+$/, '')
-const token = (process.env.WAYPOINT_API_TOKEN || '').trim()
+const baseUrl = (urlFlag >= 0 ? args[urlFlag + 1] : process.env.WOODSTACK_URL || process.env.WAYPOINT_URL || '').trim().replace(/\/+$/, '')
+const token = (process.env.WOODSTACK_API_TOKEN || process.env.WAYPOINT_API_TOKEN || '').trim()
 
 function log(message) {
   process.stderr.write('[waypoint-mcp] ' + message + '\n')

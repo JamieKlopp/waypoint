@@ -1,8 +1,10 @@
-# Waypoint — Modern Chartroom Brand Kit
+# Woodstack — Official Brand Kit (Diamond Core IFR + Carbon & International Orange)
 
-Production-ready, original brand identity assets and design tokens for **Waypoint** (self-hosted Kanban, Timeline/Gantt, and AI project builder).
+Production-ready brand identity assets and design tokens for **Woodstack** (self-hosted Kanban, Timeline/Gantt, and AI project builder).
 
-Every vector mark is 100% original geometric SVG artwork, and every font is open-source under the SIL Open Font License 1.1.
+- **Mark:** **S5 — Diamond Core IFR** (100% pure flat solid white 4-point Sharp Precision IFR star with a 45°-rotated International Orange diamond beacon core; zero blue shadow or tint).
+- **Palette:** **P1 — Carbon & International Orange** (`#111318`, `#FFFFFF`, `#F97316`, `#EA580C`, `#FB923C`).
+- **Fonts:** `Plus Jakarta Sans`, `Inter`, `JetBrains Mono` (SIL Open Font License 1.1).
 
 ## Directory Structure
 
@@ -10,13 +12,13 @@ Every vector mark is 100% original geometric SVG artwork, and every font is open
 modern-chartroom-kit/
 ├── README.md
 ├── svg/
-│   ├── icon-dark.svg              # 512x512 dark tile (#0F172A) app icon
-│   ├── icon-light.svg             # 512x512 light tile (#F8FAFC) app icon
-│   ├── icon-mark-dark.svg         # Transparent mark styled for dark surfaces
-│   ├── icon-mark-light.svg        # Transparent mark styled for light surfaces
-│   ├── icon-mono-dark.svg         # Single-color #0F172A mark for subtle light UI
-│   ├── icon-mono-light.svg        # Single-color #F8FAFC mark for subtle dark UI
-│   ├── favicon.svg                # 32x32 optically thickened SVG favicon
+│   ├── icon-dark.svg              # 512x512 Carbon (#111318) tile + flat white S5 star + #F97316 diamond core
+│   ├── icon-light.svg             # 512x512 light (#FAFAFA) tile + flat Carbon S5 star + #F97316 diamond core
+│   ├── icon-mark-dark.svg         # Transparent S5 mark styled for dark surfaces
+│   ├── icon-mark-light.svg        # Transparent S5 mark styled for light surfaces
+│   ├── icon-mono-dark.svg         # Single-color #111318 S5 mark for subtle light UI
+│   ├── icon-mono-light.svg        # Single-color #FFFFFF S5 mark for subtle dark UI
+│   ├── favicon.svg                # 32x32 optically thickened S5 SVG favicon
 │   ├── wordmark-light.svg         # Horizontal header lockup for light surfaces
 │   └── wordmark-dark.svg          # Horizontal header lockup for dark surfaces
 ├── icons/
@@ -24,7 +26,7 @@ modern-chartroom-kit/
 │   ├── favicon-16x16.png
 │   ├── favicon-32x32.png
 │   ├── favicon-48x48.png
-│   ├── apple-touch-icon.png       # 180x180 opaque #0F172A square (iOS)
+│   ├── apple-touch-icon.png       # 180x180 opaque #111318 square (iOS)
 │   ├── icon-64.png
 │   ├── icon-96.png
 │   ├── icon-128.png
@@ -36,11 +38,11 @@ modern-chartroom-kit/
 │   ├── icon-192-maskable.png      # PWA/Android maskable (80% safe zone)
 │   ├── icon-512-maskable.png      # PWA/Android maskable (80% safe zone)
 │   ├── capacitor/
-│   │   ├── icon-only.png          # 1024x1024 opaque #0F172A
+│   │   ├── icon-only.png          # 1024x1024 opaque #111318
 │   │   ├── icon-foreground.png    # 1024x1024 transparent (66% Android safe zone)
-│   │   ├── icon-background.png    # 1024x1024 solid #0F172A
-│   │   ├── splash.png             # 2732x2732 light splash (#F8FAFC)
-│   │   └── splash-dark.png        # 2732x2732 dark splash (#0F172A)
+│   │   ├── icon-background.png    # 1024x1024 solid #111318
+│   │   ├── splash.png             # 2732x2732 light splash (#FAFAFA)
+│   │   └── splash-dark.png        # 2732x2732 dark splash (#111318)
 │   └── social/
 │       └── og-image.png           # 1200x630 Open Graph preview card
 └── tokens/
@@ -51,20 +53,20 @@ modern-chartroom-kit/
     └── site.webmanifest           # PWA web app manifest
 ```
 
-## Color Palette
+## Color Palette (P1 — Carbon + International Orange)
 
 | Role | CSS Variable | Light Mode | Dark Mode | Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| Canvas Background | `--wp-bg` | `#F8FAFC` (Alabaster) | `#0F172A` (Deep Navy) | Primary app background |
-| Sidebar Surface | `--wp-bg-sidebar` | `#F1F5F9` | `#0B1120` | Left navigation rail |
-| Card Surface | `--wp-surface` | `#FFFFFF` | `#131E35` | Kanban cards, modals, panels |
-| Subtle Surface | `--wp-surface-subtle` | `#F8FAFC` | `#1E293B` | Columns, inputs, Gantt tracks |
-| Primary Border | `--wp-border` | `#E2E8F0` | `#263449` | Card outlines, dividers |
-| Primary Ink | `--wp-text` | `#0F172A` | `#F8FAFC` | Headings and primary copy |
-| Muted Ink | `--wp-text-muted` | `#475569` | `#CBD5E1` | Secondary labels and metadata |
-| Primary Action | `--wp-primary` | `#2563EB` (Compass Blue) | `#3B82F6` | Primary buttons, active nav, active Gantt |
-| Secondary / AI | `--wp-secondary` | `#0EA5E9` (Sky Cyan) | `#38BDF8` | Timeline links, AI Builder highlights |
-| Milestone / Alert | `--wp-warning` | `#F59E0B` (Signal Amber) | `#FBBF24` | Waypoint center dot, milestones, Today line |
+| Canvas Background | `--wp-bg` | `#FAFAFA` | `#111318` (Carbon) | Primary app background |
+| Sidebar Surface | `--wp-bg-sidebar` | `#F4F4F5` | `#0D0F13` | Left navigation rail |
+| Card Surface | `--wp-surface` | `#FFFFFF` | `#1A1D24` | Kanban cards, modals, panels |
+| Subtle Surface | `--wp-surface-subtle` | `#F4F4F5` | `#22262F` | Columns, inputs, Gantt tracks |
+| Primary Border | `--wp-border` | `#E4E4E7` | `#2A2F3A` | Card outlines, dividers |
+| Primary Ink | `--wp-text` | `#111318` | `#FFFFFF` | Headings and primary copy |
+| Muted Ink | `--wp-text-muted` | `#52525B` | `#A1A1AA` | Secondary labels and metadata |
+| Primary Action | `--wp-primary` | `#F97316` (Int. Orange) | `#F97316` | Primary buttons, active nav, active Gantt |
+| Primary Hover | `--wp-primary-hover` | `#EA580C` | `#FB923C` | Interactive hover state |
+| Soft Brand Tint | `--wp-primary-soft` | `#FFF7ED` | `rgba(249,115,22,0.18)` | Active pills, soft callouts |
 | Success | `--wp-success` | `#10B981` | `#34D399` | Shipped tasks, synced status |
 | Danger | `--wp-danger` | `#EF4444` | `#F87171` | Blockers, destructive actions |
 
@@ -74,32 +76,13 @@ modern-chartroom-kit/
 - **UI / Body:** `Inter` (400, 500, 600, 700)
 - **Monospace (IDs, dates, Gantt ticks, code):** `JetBrains Mono` (400, 500, 600)
 
-### Option A: Self-hosted via Fontsource (recommended for offline/self-hosted installs)
+### Self-hosted via Fontsource
 
 ```bash
 npm install @fontsource-variable/plus-jakarta-sans @fontsource-variable/inter @fontsource-variable/jetbrains-mono
 ```
 
-```ts
-import "@fontsource-variable/plus-jakarta-sans";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
-```
-
-### Option B: Google Fonts `<link>`
-
-```html
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link
-  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
-  rel="stylesheet"
-/>
-```
-
-## HTML `<head>` Favicon & Manifest Snippet
-
-Copy `icons/*` into `public/icons/` (and optionally `favicon.ico` and `site.webmanifest` into `public/`), then add:
+### HTML `<head>` Favicon & Manifest Snippet
 
 ```html
 <link rel="icon" href="/icons/favicon.ico" sizes="48x48" />
@@ -108,7 +91,7 @@ Copy `icons/*` into `public/icons/` (and optionally `favicon.ico` and `site.webm
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
 <link rel="manifest" href="/site.webmanifest" />
-<meta name="theme-color" content="#0F172A" />
+<meta name="theme-color" content="#111318" />
 <meta property="og:image" content="/icons/social/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
@@ -119,37 +102,9 @@ Copy `icons/*` into `public/icons/` (and optionally `favicon.ico` and `site.webm
 Copy the 5 files from `icons/capacitor/` into your Capacitor project's `assets/` folder, then run:
 
 ```bash
-npx @capacitor/assets generate --iconBackgroundColor '#0F172A' --iconBackgroundColorDark '#0F172A' --splashBackgroundColor '#F8FAFC' --splashBackgroundColorDark '#0F172A'
+npx @capacitor/assets generate --iconBackgroundColor '#111318' --iconBackgroundColorDark '#111318' --splashBackgroundColor '#FAFAFA' --splashBackgroundColorDark '#111318'
 ```
 
-- `icon-foreground.png` keeps the 4-point waypoint star inside Android's 66% adaptive-icon safe zone so circular, squircle, and teardrop launcher masks never clip the tips.
-- `icon-only.png` and `apple-touch-icon.png` are full-bleed opaque `#0F172A` squares (iOS applies its own corner mask automatically).
+## Copyright & License
 
-## License
-
-All Waypoint brand marks, icons, and design token files in this kit are part of Waypoint and are licensed under the **GNU AGPLv3** (`AGPL-3.0-only`), with a **Commercial License** available from Jamie Klopp (Copyright (c) 2026 Jamie Klopp). See [LICENSE](../LICENSE) and [COMMERCIAL-LICENSE.md](../COMMERCIAL-LICENSE.md). Fonts (`Plus Jakarta Sans`, `Inter`, `JetBrains Mono`) are open-source under the **SIL Open Font License 1.1**.
-
-## Where the kit lives in this repository
-
-| Kit file | Repository location |
-| --- | --- |
-| `svg/*.svg` | `src/client/public/brand/` |
-| `svg/favicon.svg` | `src/client/public/favicon.svg` |
-| `icons/favicon.ico`, `icons/favicon-32x32.png`, `icons/apple-touch-icon.png` | `src/client/public/` (and copies under `src/client/public/icons/`) |
-| `icons/*.png`, `icons/social/og-image.png` | `src/client/public/icons/` |
-| `icons/capacitor/*.png` | `assets/` (sources for `@capacitor/assets`) |
-| `tokens/*` | `brand/tokens/` |
-
-The default theme in `src/client/styles.css` uses the Modern Chartroom palette and the Plus Jakarta Sans / Inter / JetBrains Mono stack. The fonts are self-hosted from `src/client/fonts/` (SIL OFL 1.1), so no font CDN is needed.
-
-### Instance theme packs still win
-
-A theme pack (`WAYPOINT_THEME_PACK`) can override any root CSS variable, rename the app, and supply its own logos and favicon. Pack tokens are injected after the bundled stylesheet, so a private overlay keeps full control of colors, fonts, and logos on top of the Modern Chartroom defaults.
-
-### Regenerating native icons and splash screens
-
-```bash
-npm run mobile:brand                          # regenerate ios/ and android/ icons from assets/
-npm run mobile:brand -- /path/to/brand-kit    # copy a new kit into place, then regenerate
-npm run mobile:sync
-```
+Copyright 2026 Klopp US LLC — GNU AGPLv3 + Commercial License. Fonts (`Plus Jakarta Sans`, `Inter`, `JetBrains Mono`) are open-source under the SIL Open Font License 1.1.

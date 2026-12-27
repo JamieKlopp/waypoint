@@ -143,7 +143,7 @@ export function registerConnectorRoutes(app: Hono<AppEnv>, ctx: Ctx): void {
       c.json(
         {
           name: 'waypoint',
-          title: 'Waypoint',
+          title: 'Woodstack',
           description: 'Self-hosted Kanban boards with Timeline and Gantt views and task dependencies.',
           version: ctx.config.version,
           protocolVersions: MCP_PROTOCOL_VERSIONS,
@@ -155,7 +155,7 @@ export function registerConnectorRoutes(app: Hono<AppEnv>, ctx: Ctx): void {
             scheme: 'Bearer',
             tokenPrefix: 'wp_',
             scopes: ['read', 'write'],
-            description: 'Create a scoped API token in Waypoint under the account menu, AI Connectors.',
+            description: 'Create a scoped API token in Woodstack under the account menu, AI Connectors.',
           },
           openapi: origin + '/api/openapi.json',
           capabilities: { tools: true, resources: true, prompts: false },
@@ -176,7 +176,7 @@ export function registerConnectorRoutes(app: Hono<AppEnv>, ctx: Ctx): void {
     const auth = resolveAuth(ctx, c)
     if (!auth.gate || !auth.member) {
       return withCors(
-        c.json({ error: 'unauthenticated', message: 'Send a Waypoint API token as "Authorization: Bearer wp_...".' }, 401, {
+        c.json({ error: 'unauthenticated', message: 'Send a Woodstack API token as "Authorization: Bearer wp_...".' }, 401, {
           'www-authenticate': 'Bearer realm="waypoint"',
         }),
       )

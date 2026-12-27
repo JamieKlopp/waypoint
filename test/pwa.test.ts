@@ -2,6 +2,8 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import sharp from 'sharp'
 import { makeApp } from './helpers'
+import { loadConfig } from '../src/server/config'
+import { loadBranding } from '../src/server/branding'
 
 // Serve the checked-in public assets (what Vite copies into dist/public) with zero cookies.
 const publicDir = path.resolve(__dirname, '../src/client/public')
@@ -20,11 +22,11 @@ describe('installable web app assets', () => {
       expect(res.status).toBe(200)
       expect(res.headers.get('content-type')).toBe('application/manifest+json')
       const m = await res.json()
-      expect(m.name).toBe('Waypoint')
-      expect(m.short_name).toBe('Waypoint')
+      expect(m.name).toBe('Woodstack')
+      expect(m.short_name).toBe('Woodstack')
       expect(m.display).toBe('standalone')
-      expect(m.theme_color).toBe('#0f172a')
-      expect(m.background_color).toBe('#f8fafc')
+      expect(m.theme_color).toBe('#111318')
+      expect(m.background_color).toBe('#111318')
       const purposes = m.icons.map((i: { purpose: string }) => i.purpose)
       expect(purposes).toContain('any')
       expect(purposes).toContain('maskable')
@@ -84,12 +86,12 @@ describe('installable web app assets', () => {
         const edge = [...px(Math.round(info.width * 0.25), info.height - 4)]
         // Deep Navy #0F172A background (the apple touch icon uses a very slight gradient).
         expect(edge[3], url).toBe(255)
-        for (const [i, want] of [15, 23, 42].entries()) expect(Math.abs(edge[i] - want), url).toBeLessThanOrEqual(2)
+        for (const [i, want] of [17, 19, 24].entries()) expect(Math.abs(edge[i] - want), url).toBeLessThanOrEqual(2)
       }
       const svg = await t.app.request('/favicon.svg')
       expect(svg.status).toBe(200)
       expect(svg.headers.get('content-type')).toBe('image/svg+xml')
-      expect(await svg.text()).toContain('#F59E0B')
+      expect(await svg.text()).toContain('#F97316')
       const ico = new Uint8Array(await (await t.app.request('/favicon.ico')).arrayBuffer())
       expect(ico[4]).toBe(3)
     } finally {
@@ -98,17 +100,31 @@ describe('installable web app assets', () => {
   })
 })
 
-describe('Waypoint branding', () => {
+describe('Woodstack branding', () => {
   it('serves instance branding without a session', async () => {
     const t = makeApp({}, { publicDir })
     try {
       const res = await t.app.request('/api/branding')
       expect(res.status).toBe(200)
       const b = await res.json()
-      expect(b.appName).toBe('Waypoint')
+      expect(b.appName).toBe('Woodstack')
       expect(Array.isArray(b.themes)).toBe(true)
     } finally {
       t.cleanup()
+    }
+  })
+
+  it('supports WOODSTACK_* env vars with WAYPOINT_* fallback', () => {
+    try {
+      const b1 = loadBranding({ WOODSTACK_APP_NAME: 'CustomWood', WAYPOINT_APP_NAME: 'OldWay' })
+      expect(b1.branding.appName).toBe('CustomWood')
+      expect(loadConfig({ WOODSTACK_ENCRYPTION_KEY: 'enc-key-1', WAYPOINT_ENCRYPTION_KEY: 'old' }).encryptionKey).toBe('enc-key-1')
+
+      const b2 = loadBranding({ WAYPOINT_APP_NAME: 'LegacyWay' })
+      expect(b2.branding.appName).toBe('LegacyWay')
+      expect(loadConfig({ WAYPOINT_ENCRYPTION_KEY: 'legacy-key' }).encryptionKey).toBe('legacy-key')
+    } finally {
+      loadBranding({})
     }
   })
 })

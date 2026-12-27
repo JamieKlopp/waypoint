@@ -1,8 +1,8 @@
 {
-  "name": "waypoint",
+  "name": "woodstack",
   "version": "0.1.0",
   "private": false,
-  "description": "Waypoint: a self-hosted Kanban board with Timeline and Gantt views, task dependencies, and an AI project builder.",
+  "description": "Woodstack: a self-hosted Kanban board with Timeline and Gantt views, task dependencies, and an AI project builder.",
   "type": "module",
   "engines": {
     "node": ">=22.13"
@@ -67,6 +67,8 @@
     "sqlite"
   ],
   "bin": {
+    "woodstack-mcp": "./bin/waypoint-mcp.mjs",
     "waypoint-mcp": "./bin/waypoint-mcp.mjs"
-  }
+  },
+  "homepage": "https://woodstack.ai"
 }

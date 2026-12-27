@@ -121,9 +121,9 @@ export function handleMcpMessage(ctx: Ctx, caller: McpCaller, message: unknown):
         return ok(id, {
           protocolVersion: MCP_PROTOCOL_VERSIONS.includes(requested) ? requested : MCP_LATEST_PROTOCOL,
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
-          serverInfo: { name: 'waypoint', title: 'Waypoint', version: ctx.config.version },
+          serverInfo: { name: 'waypoint', title: 'Woodstack', version: ctx.config.version },
           instructions:
-            'Waypoint project boards. Use list_boards and get_board to explore, search_cards to find work, and the write tools to create, update, move, and link cards with Timeline/Gantt dependencies (FS, SS, FF, SF). Write tools need an API token with the write scope.',
+            'Woodstack project boards. Use list_boards and get_board to explore, search_cards to find work, and the write tools to create, update, move, and link cards with Timeline/Gantt dependencies (FS, SS, FF, SF). Write tools need an API token with the write scope.',
         })
       }
       case 'ping':

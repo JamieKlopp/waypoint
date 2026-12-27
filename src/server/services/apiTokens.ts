@@ -158,5 +158,5 @@ export function requireWriteScope(scopes: ApiScope[] | null | undefined): void {
 }
 
 export function assertSessionAuth(apiToken: unknown, what = 'manage API tokens'): void {
-  if (apiToken) throw forbidden(`Sign in to Waypoint to ${what}. API tokens cannot be used for this.`)
+  if (apiToken) throw forbidden(`Sign in to Woodstack to ${what}. API tokens cannot be used for this.`)
 }

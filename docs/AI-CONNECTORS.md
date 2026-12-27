@@ -1,6 +1,6 @@
 # AI agent connectors
 
-Every Waypoint server includes built-in connectors so AI agents can read and update boards:
+Every Woodstack server includes built-in connectors so AI agents can read and update boards:
 
 - **Model Context Protocol (MCP)** over Streamable HTTP at `/mcp`, plus a stdio bridge (`waypoint-mcp`) for desktop agents.
 - **OpenAPI 3.1** description of the REST API at `/api/openapi.json`, for agents and automation tools that import OpenAPI.
@@ -11,7 +11,7 @@ These work with Grok Bot, Gemini, Meta Muse, Claude, ChatGPT, Cursor, and any ot
 
 ## 1. Create an API token
 
-1. Sign in to Waypoint.
+1. Sign in to Woodstack.
 2. Open the account menu (your avatar, top right) and choose **AI Connectors**.
 3. Enter a name, choose **Read only** or **Read + write**, optionally set an expiry, and click **Create token**.
 4. Copy the token (`wp_live_...`). It is shown only once. The panel also shows ready-to-copy connection snippets with your server's address filled in.
@@ -184,10 +184,10 @@ curl -s https://waypoint.example.com/mcp \
 
 ## 5. Bring your own AI (BYOAI)
 
-Waypoint supports BYOAI in two ways, and in both the AI compute runs on your own AI account:
+Woodstack supports BYOAI in two ways, and in both the AI compute runs on your own AI account:
 
-1. **Agent-driven (sections 1 to 4).** Connect your own Grok Bot, Gemini, Claude, ChatGPT, Meta Muse, or Cursor to Waypoint through MCP or the OpenAPI spec. The agent uses your existing AI subscription, and Waypoint only stores scoped API tokens.
-2. **In-app AI Project Builder.** A workspace admin can point the built-in AI Project Builder at the workspace's own provider under **AI Connectors**, **BYOAI Provider**. Waypoint calls that provider directly, so there is no per-seat AI markup and no webhook runner is required.
+1. **Agent-driven (sections 1 to 4).** Connect your own Grok Bot, Gemini, Claude, ChatGPT, Meta Muse, or Cursor to Woodstack through MCP or the OpenAPI spec. The agent uses your existing AI subscription, and Woodstack only stores scoped API tokens.
+2. **In-app AI Project Builder.** A workspace admin can point the built-in AI Project Builder at the workspace's own provider under **AI Connectors**, **BYOAI Provider**. Woodstack calls that provider directly, so there is no per-seat AI markup and no webhook runner is required.
 
 ### Providers
 
@@ -201,12 +201,12 @@ Waypoint supports BYOAI in two ways, and in both the AI compute runs on your own
 | Custom webhook (`webhook`) | n/a | n/a | `WAYPOINT_AI_WEBHOOK_URL` |
 | Off (`none`) | n/a | n/a | n/a |
 
-When a direct provider is active, Waypoint asks it for a strict JSON plan (`summary`, `lists` with `cards`, optional `checklist` items and dates, and `dependencies` with FS, SS, FF, or SF types), validates it, and creates the lists, cards, checklists, priority labels, and dependencies on the board in one transaction. Progress and the result appear in the AI Project Builder window as before.
+When a direct provider is active, Woodstack asks it for a strict JSON plan (`summary`, `lists` with `cards`, optional `checklist` items and dates, and `dependencies` with FS, SS, FF, or SF types), validates it, and creates the lists, cards, checklists, priority labels, and dependencies on the board in one transaction. Progress and the result appear in the AI Project Builder window as before.
 
 ### Settings and security
 
 - Only workspace admins can view or change provider settings, and only from a signed-in session. API tokens are refused on `/api/ai/*`.
-- API keys are encrypted with AES-256-GCM before they are stored. The encryption key is derived from `WAYPOINT_ENCRYPTION_KEY`, or from `WAYPOINT_SESSION_SECRET` if that is not set. If neither is set, Waypoint uses a built-in development key and logs a warning, so set `WAYPOINT_ENCRYPTION_KEY` on any real install.
+- API keys are encrypted with AES-256-GCM before they are stored. The encryption key is derived from `WAYPOINT_ENCRYPTION_KEY`, or from `WAYPOINT_SESSION_SECRET` if that is not set. If neither is set, Woodstack uses a built-in development key and logs a warning, so set `WAYPOINT_ENCRYPTION_KEY` on any real install.
 - No endpoint returns a saved key. Settings responses include only `hasApiKey` and a hint with the last 4 characters.
 - `GET /api/ai/settings` returns the full sanitized settings to admins and a minimal `{ configured, provider }` status to other signed-in users. `GET /api/ai/status` always returns the minimal status.
 - `PUT /api/ai/settings` accepts `provider`, `model`, `baseUrl`, `apiKey`, `clearApiKey`, and `enabled`. Leaving out `apiKey` keeps the saved key.

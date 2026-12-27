@@ -107,7 +107,7 @@ export function manifestResponse(c: Context): Response {
 export function indexResponse(c: Context, ctx: Ctx): Response {
   const html = renderIndex(ctx)
   if (!html) {
-    const message = process.env.WAYPOINT_DEV
+    const message = (process.env.WOODSTACK_DEV || process.env.WAYPOINT_DEV)
       ? 'The interface is served by the dev server.'
       : 'The interface has not been built. Run npm run build, then start the server again.'
     return c.text(message, 503)
@@ -164,7 +164,7 @@ export function embedIndexResponse(c: Context, ctx: Ctx): Response {
 export function embedDeniedPage(c: Context, status: 401 | 403, message: string): Response {
   const esc = message.replace(/[<>&"]/g, '')
   return c.html(
-    `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Waypoint</title><body style="font-family:Inter,system-ui,sans-serif;padding:32px"><h1 style="font-size:18px">Waypoint</h1><p>${esc}</p></body>`,
+    `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Woodstack</title><body style="font-family:Inter,system-ui,sans-serif;padding:32px"><h1 style="font-size:18px">Waypoint</h1><p>${esc}</p></body>`,
     status,
     {
       'cache-control': 'no-store',

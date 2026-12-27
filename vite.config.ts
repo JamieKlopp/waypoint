@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-const apiTarget = `http://127.0.0.1:${process.env.WAYPOINT_API_PORT ?? '3001'}`
+const apiTarget = `http://127.0.0.1:${process.env.WOODSTACK_API_PORT ?? process.env.WAYPOINT_API_PORT ?? '3001'}`
 
 export default defineConfig({
   root: 'src/client',
@@ -17,7 +17,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 700,
   },
   server: {
-    port: Number(process.env.WAYPOINT_DEV_PORT ?? 5173),
+    port: Number(process.env.WOODSTACK_DEV_PORT ?? process.env.WAYPOINT_DEV_PORT ?? 5173),
     proxy: {
       // Anchored so the client module api.ts is not sent to the API.
       '^/api/': { target: apiTarget, changeOrigin: false },

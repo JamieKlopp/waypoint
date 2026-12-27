@@ -135,7 +135,7 @@ export function ByoaiProviderPanel() {
     <div className="ai-connectors byoai">
       <p className="muted">
         Bring your own AI: run the built-in <strong>AI Project Builder</strong> on your workspace&apos;s own AI account. Prompts go straight
-        from this server to the provider you choose, the compute is billed to your own account, and Waypoint adds no AI markup.
+        from this server to the provider you choose, the compute is billed to your own account, and Woodstack adds no AI markup.
       </p>
 
       <form className="byoai-form" onSubmit={(e) => void save(e)}>
@@ -175,7 +175,7 @@ export function ByoaiProviderPanel() {
               placeholder={meta?.defaultBaseUrl ?? 'http://127.0.0.1:11434/v1'}
               maxLength={500}
             />
-            <span className="muted ai-hint">The OpenAI-compatible API root. Waypoint calls the base URL plus /chat/completions.</span>
+            <span className="muted ai-hint">The OpenAI-compatible API root. Woodstack calls the base URL plus /chat/completions.</span>
           </label>
         )}
 

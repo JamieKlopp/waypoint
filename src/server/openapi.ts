@@ -1,4 +1,4 @@
-/** OpenAPI 3.1 description of the Waypoint REST API for AI agent connectors and automation tools. */
+/** OpenAPI 3.1 description of the Woodstack REST API for AI agent connectors and automation tools. */
 
 type Obj = Record<string, unknown>
 
@@ -24,16 +24,16 @@ export function buildOpenApiSpec(serverUrl: string, version: string): Obj {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'Waypoint API',
+      title: 'Woodstack API',
       version,
       description:
-        'REST API for Waypoint, a self-hosted Kanban board with Timeline and Gantt views and task dependencies. ' +
+        'REST API for Woodstack, a self-hosted Kanban board with Timeline and Gantt views and task dependencies. ' +
         'Authenticate with a scoped API token: send "Authorization: Bearer wp_...". Tokens with the read scope can call GET endpoints; ' +
-        'tokens with the write scope can also create and change data. Create tokens in Waypoint under the account menu, AI Connectors. ' +
+        'tokens with the write scope can also create and change data. Create tokens in Woodstack under the account menu, AI Connectors. ' +
         'A Model Context Protocol server is also available at /mcp.',
       license: { name: 'AGPL-3.0-only', identifier: 'AGPL-3.0-only' },
     },
-    servers: [{ url: serverUrl, description: 'This Waypoint server' }],
+    servers: [{ url: serverUrl, description: 'This Woodstack server' }],
     security: [{ bearerAuth: [] }],
     tags: [
       { name: 'Boards' },
@@ -316,8 +316,8 @@ export function buildOpenApiSpec(serverUrl: string, version: string): Obj {
         bearerAuth: {
           type: 'http',
           scheme: 'bearer',
-          bearerFormat: 'Waypoint API token (wp_...)',
-          description: 'A scoped Waypoint API token created under the account menu, AI Connectors.',
+          bearerFormat: 'Woodstack API token (wp_...)',
+          description: 'A scoped Woodstack API token created under the account menu, AI Connectors.',
         },
       },
       schemas: {

@@ -1,12 +1,6 @@
 /**
- * Waypoint — Modern Chartroom Tailwind CSS v3 Preset
- * License: AGPL-3.0-only (Commercial License available; see COMMERCIAL-LICENSE.md)
- *
- * Usage in tailwind.config.js:
- *   module.exports = {
- *     darkMode: ['class', '[data-theme="dark"]'],
- *     presets: [require('./tokens/tailwind.preset.js')],
- *   };
+ * Woodstack — Carbon & International Orange Tailwind CSS v3 Preset
+ * Copyright 2026 Klopp US LLC — GNU AGPLv3 + Commercial License.
  */
 
 module.exports = {
@@ -14,11 +8,11 @@ module.exports = {
     extend: {
       colors: {
         wp: {
-          navy: '#0F172A',
-          compass: '#2563EB',
-          cyan: '#0EA5E9',
-          alabaster: '#F8FAFC',
-          amber: '#F59E0B',
+          carbon: '#111318',
+          orange: '#F97316',
+          'orange-deep': '#EA580C',
+          'orange-warm': '#FB923C',
+          white: '#FFFFFF',
         },
         bg: {
           DEFAULT: 'var(--wp-bg)',

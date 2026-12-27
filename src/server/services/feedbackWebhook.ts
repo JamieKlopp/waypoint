@@ -1,3 +1,4 @@
+import { envGet } from '../config'
 // Pushes a notice to the feedback routine webhook whenever a user submits feedback,
 // so the reviewing bot wakes within seconds instead of waiting for its next poll.
 // The call is fire-and-forget: a slow or unreachable webhook never delays or fails
@@ -19,7 +20,7 @@ export interface FeedbackWebhookPayload {
 }
 
 function webhookSecret(env: NodeJS.ProcessEnv): string | null {
-  const secret = env.WAYPOINT_FEEDBACK_WEBHOOK_SECRET
+  const secret = envGet(env, 'FEEDBACK_WEBHOOK_SECRET')
   return secret && secret.trim() ? secret : null
 }
 
@@ -29,9 +30,9 @@ function webhookSecret(env: NodeJS.ProcessEnv): string | null {
  * There is no default URL: the push is off unless WAYPOINT_FEEDBACK_WEBHOOK_URL is set.
  */
 export function resolveFeedbackWebhookUrl(env: NodeJS.ProcessEnv = process.env): string | null {
-  if (env.WAYPOINT_FEEDBACK_WEBHOOK_DISABLED === '1') return null
+  if (envGet(env, 'FEEDBACK_WEBHOOK_DISABLED') === '1') return null
   if (!webhookSecret(env)) return null
-  const configured = env.WAYPOINT_FEEDBACK_WEBHOOK_URL
+  const configured = envGet(env, 'FEEDBACK_WEBHOOK_URL')
   if (configured !== undefined) {
     const trimmed = configured.trim()
     return trimmed ? trimmed : null

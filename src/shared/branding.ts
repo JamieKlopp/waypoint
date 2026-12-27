@@ -1,7 +1,7 @@
 /**
- * Instance branding. The defaults below are Waypoint's neutral look. A deployment can override the
+ * Instance branding. The defaults below are Woodstack's Carbon & International Orange look. A deployment can override the
  * app name, tagline, logos, palette, and add its own board themes through environment variables and an
- * optional theme pack (WAYPOINT_THEME_PACK). See ARCHITECTURE.md, "Instance branding and theme packs".
+ * optional theme pack (WOODSTACK_THEME_PACK / WAYPOINT_THEME_PACK). See ARCHITECTURE.md, "Instance branding and theme packs".
  *
  * This module is shared by the server (which loads the pack from disk) and the browser (which receives
  * the resolved branding from GET /api/branding before the app renders).
@@ -48,15 +48,15 @@ export interface Branding {
 }
 
 export const DEFAULT_BRANDING: Branding = {
-  appName: 'Waypoint',
+  appName: 'Woodstack',
   tagline: 'Self-hosted boards, timelines, and Gantt charts for teams.',
-  defaultThemeName: 'Waypoint Default',
+  defaultThemeName: 'Woodstack Default',
   logoUrl: null,
   logoStackedUrl: null,
   faviconUrl: null,
   cssUrl: null,
-  themeColor: '#0f172a',
-  backgroundColor: '#f8fafc',
+  themeColor: '#111318',
+  backgroundColor: '#111318',
   rootTokens: {},
   themes: [],
   backgroundSwatches: [],

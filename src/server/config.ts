@@ -33,8 +33,10 @@ export interface Config {
   }
   loginRateLimit: { attempts: number; windowMinutes: number }
   version: string
-  /** Public base URL of this server (WAYPOINT_PUBLIC_URL), used in OpenAPI and connector discovery. */
+  /** Public base URL of this server (WOODSTACK_PUBLIC_URL / WAYPOINT_PUBLIC_URL), used in OpenAPI and connector discovery. */
   publicUrl: string | null
+  /** Per-tenant encryption key (WOODSTACK_ENCRYPTION_KEY / WAYPOINT_ENCRYPTION_KEY) for saved secrets at rest. */
+  encryptionKey: string | null
   jira: {
     baseUrl: string | null
     email: string | null
@@ -92,46 +94,54 @@ export function normalizeBasePath(raw: string | undefined): string {
   return p.replace(/\/{2,}/g, '/')
 }
 
+/** Reads WOODSTACK_<suffix> first, falling back to WAYPOINT_<suffix> for backward compatibility. */
+export function envGet(env: NodeJS.ProcessEnv, suffix: string): string | undefined {
+  const w = env[`WOODSTACK_${suffix}`]
+  if (w !== undefined && w !== '') return w
+  return env[`WAYPOINT_${suffix}`]
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Partial<Config> = {}): Config {
-  const dataDir = path.resolve(env.WAYPOINT_DATA_DIR ?? './data')
-  const cookieSecureRaw = (env.WAYPOINT_COOKIE_SECURE ?? 'auto').toLowerCase()
-  const authMode = (env.WAYPOINT_AUTH_MODE ?? 'password').toLowerCase() === 'header' ? 'header' : 'password'
+  const dataDir = path.resolve(envGet(env, 'DATA_DIR') ?? './data')
+  const cookieSecureRaw = (envGet(env, 'COOKIE_SECURE') ?? 'auto').toLowerCase()
+  const authMode = (envGet(env, 'AUTH_MODE') ?? 'password').toLowerCase() === 'header' ? 'header' : 'password'
   const cfg: Config = {
-    host: env.WAYPOINT_HOST ?? '0.0.0.0',
-    port: num(env.WAYPOINT_PORT ?? env.PORT, 3000),
+    host: envGet(env, 'HOST') ?? '0.0.0.0',
+    port: num(envGet(env, 'PORT') ?? env.PORT, 3000),
     dataDir,
     // WAYPOINT_DB_PATH lets an existing install keep its database file name. Relative paths resolve inside the data directory.
-    dbPath: env.WAYPOINT_DB_PATH?.trim() ? path.resolve(dataDir, env.WAYPOINT_DB_PATH.trim()) : path.join(dataDir, 'waypoint.db'),
+    dbPath: envGet(env, 'DB_PATH')?.trim() ? path.resolve(dataDir, envGet(env, 'DB_PATH')!.trim()) : path.join(dataDir, 'waypoint.db'),
     uploadsDir: path.join(dataDir, 'uploads'),
-    publicDir: path.resolve(env.WAYPOINT_PUBLIC_DIR ?? path.join(process.cwd(), 'dist', 'public')),
-    basePath: normalizeBasePath(env.WAYPOINT_BASE_PATH),
+    publicDir: path.resolve(envGet(env, 'PUBLIC_DIR') ?? path.join(process.cwd(), 'dist', 'public')),
+    basePath: normalizeBasePath(envGet(env, 'BASE_PATH')),
     authMode,
-    passwordHash: env.WAYPOINT_PASSWORD_HASH?.trim() || null,
-    password: env.WAYPOINT_PASSWORD || null,
-    sessionDays: num(env.WAYPOINT_SESSION_DAYS, 30),
-    corsOrigins: list(env.WAYPOINT_CORS_ORIGINS).map((o) => o.replace(/\/+$/, '')),
+    passwordHash: envGet(env, 'PASSWORD_HASH')?.trim() || null,
+    password: envGet(env, 'PASSWORD') || null,
+    sessionDays: num(envGet(env, 'SESSION_DAYS'), 30),
+    corsOrigins: list(envGet(env, 'CORS_ORIGINS')).map((o) => o.replace(/\/+$/, '')),
     cookieSecure: cookieSecureRaw === 'auto' ? 'auto' : bool(cookieSecureRaw, false),
-    trustProxy: bool(env.WAYPOINT_TRUST_PROXY, false),
-    maxUploadMb: num(env.WAYPOINT_MAX_UPLOAD_MB, 50),
-    seed: (env.WAYPOINT_SEED ?? 'sample').toLowerCase() === 'none' ? 'none' : 'sample',
-    workspaceName: env.WAYPOINT_WORKSPACE_NAME ?? 'Waypoint Workspace',
-    allowSelfSignup: bool(env.WAYPOINT_ALLOW_SELF_SIGNUP, true),
-    dueSoonHours: num(env.WAYPOINT_DUE_SOON_HOURS, 24),
-    dueJobMinutes: num(env.WAYPOINT_DUE_JOB_MINUTES, 5),
+    trustProxy: bool(envGet(env, 'TRUST_PROXY'), false),
+    maxUploadMb: num(envGet(env, 'MAX_UPLOAD_MB'), 50),
+    seed: (envGet(env, 'SEED') ?? 'sample').toLowerCase() === 'none' ? 'none' : 'sample',
+    workspaceName: envGet(env, 'WORKSPACE_NAME') ?? 'Woodstack Workspace',
+    allowSelfSignup: bool(envGet(env, 'ALLOW_SELF_SIGNUP'), true),
+    dueSoonHours: num(envGet(env, 'DUE_SOON_HOURS'), 24),
+    dueJobMinutes: num(envGet(env, 'DUE_JOB_MINUTES'), 5),
     headerAuth: {
-      userHeader: (env.WAYPOINT_AUTH_HEADER ?? 'x-forwarded-user').toLowerCase(),
-      nameHeader: env.WAYPOINT_AUTH_NAME_HEADER?.toLowerCase() || null,
-      emailHeader: env.WAYPOINT_AUTH_EMAIL_HEADER?.toLowerCase() || null,
-      trustedProxies: list(env.WAYPOINT_TRUSTED_PROXIES ?? '127.0.0.1,::1'),
-      autoProvision: bool(env.WAYPOINT_AUTO_PROVISION, true),
-      admins: list(env.WAYPOINT_ADMINS).map((s) => s.toLowerCase()),
+      userHeader: (envGet(env, 'AUTH_HEADER') ?? 'x-forwarded-user').toLowerCase(),
+      nameHeader: envGet(env, 'AUTH_NAME_HEADER')?.toLowerCase() || null,
+      emailHeader: envGet(env, 'AUTH_EMAIL_HEADER')?.toLowerCase() || null,
+      trustedProxies: list(envGet(env, 'TRUSTED_PROXIES') ?? '127.0.0.1,::1'),
+      autoProvision: bool(envGet(env, 'AUTO_PROVISION'), true),
+      admins: list(envGet(env, 'ADMINS')).map((s) => s.toLowerCase()),
     },
     loginRateLimit: {
-      attempts: num(env.WAYPOINT_LOGIN_ATTEMPTS, 10),
-      windowMinutes: num(env.WAYPOINT_LOGIN_WINDOW_MINUTES, 15),
+      attempts: num(envGet(env, 'LOGIN_ATTEMPTS'), 10),
+      windowMinutes: num(envGet(env, 'LOGIN_WINDOW_MINUTES'), 15),
     },
-    version: env.WAYPOINT_VERSION ?? '0.1.0',
-    publicUrl: env.WAYPOINT_PUBLIC_URL?.trim().replace(/\/+$/, '') || null,
+    version: envGet(env, 'VERSION') ?? '0.1.0',
+    publicUrl: envGet(env, 'PUBLIC_URL')?.trim().replace(/\/+$/, '') || null,
+    encryptionKey: envGet(env, 'ENCRYPTION_KEY')?.trim() || null,
     jira: jiraConfig(env),
     ...overrides,
   }
@@ -142,8 +152,8 @@ export function assertConfigUsable(cfg: Config): void {
   if (cfg.authMode === 'password' && !cfg.passwordHash && !cfg.password) {
     throw new Error(
       [
-        'No site password is configured, so Waypoint will not start.',
-        'Set WAYPOINT_PASSWORD_HASH (recommended) or WAYPOINT_PASSWORD in the environment or in a .env file.',
+        'No site password is configured, so Woodstack will not start.',
+        'Set WOODSTACK_PASSWORD_HASH (recommended) or WOODSTACK_PASSWORD (WAYPOINT_* also supported) in the environment or in a .env file.',
         'Generate a hash with:  npm run hash-password   (or: node dist/server.mjs hash-password)',
       ].join('\n'),
     )

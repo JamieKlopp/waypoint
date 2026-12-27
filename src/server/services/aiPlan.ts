@@ -19,7 +19,7 @@ import {
 
 /**
  * In-app BYOAI generation for the AI Project Builder. When a direct provider (Gemini, OpenAI,
- * Anthropic, xAI, or Ollama) is active, Waypoint asks that provider for a strict JSON plan and
+ * Anthropic, xAI, or Ollama) is active, Woodstack asks that provider for a strict JSON plan and
  * applies it to the board in one transaction.
  */
 
@@ -53,7 +53,7 @@ export interface AiPlan {
 }
 
 export const AI_PLAN_SYSTEM_PROMPT = [
-  'You are the Waypoint AI Project Builder. Turn the user request into a project plan for a Kanban board with a timeline.',
+  'You are the Woodstack AI Project Builder. Turn the user request into a project plan for a Kanban board with a timeline.',
   'Respond with ONE JSON object and nothing else: no markdown, no code fences, no commentary.',
   'The JSON must match this shape exactly:',
   '{',

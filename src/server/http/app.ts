@@ -208,10 +208,10 @@ export function createApp(ctx: Ctx) {
     const apiAuth = c.get('auth')
     if (apiAuth?.apiToken && rel !== '/mcp') {
       if (rel === '/api/tokens' || rel.startsWith('/api/tokens/')) {
-        throw forbidden('Sign in to Waypoint to manage API tokens. API tokens cannot be used for this.')
+        throw forbidden('Sign in to Woodstack to manage API tokens. API tokens cannot be used for this.')
       }
       if (rel === '/api/ai' || rel.startsWith('/api/ai/')) {
-        throw forbidden('Sign in to Waypoint to view or change AI provider settings. API tokens cannot be used for this.')
+        throw forbidden('Sign in to Woodstack to view or change AI provider settings. API tokens cannot be used for this.')
       }
       if (
         rel === '/api/account/password' ||
@@ -219,7 +219,7 @@ export function createApp(ctx: Ctx) {
         rel === '/logout' ||
         /^\/api\/(admin\/)?(members|users)\/[^/]+\/password$/.test(rel)
       ) {
-        throw forbidden('Sign in to Waypoint to change passwords or sessions. API tokens cannot be used for this.')
+        throw forbidden('Sign in to Woodstack to change passwords or sessions. API tokens cannot be used for this.')
       }
       const safe = c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS'
       if (!safe) requireWriteScope(apiAuth.apiToken.scopes)

@@ -1,32 +1,32 @@
-# Waypoint mobile apps (iOS and Android)
+# Woodstack mobile apps (iOS and Android)
 
-Waypoint ships native iOS and Android apps built with [Capacitor](https://capacitorjs.com/). Each app is a native shell that bundles the same web client used by the browser. Waypoint is self-hosted, so the app does not point at one fixed server: on first launch it asks for the address of **your** Waypoint server and then talks to that server.
+Woodstack ships native iOS and Android apps built with [Capacitor](https://capacitorjs.com/). Each app is a native shell that bundles the same web client used by the browser. Woodstack is self-hosted, so the app does not point at one fixed server: on first launch it asks for the address of **your** Woodstack server and then talks to that server.
 
 - iOS project: `ios/` (Xcode, Swift Package Manager, iOS 16+)
 - Android project: `android/` (Gradle, min SDK 26)
-- Capacitor config: `capacitor.config.ts` (`appId: app.waypoint.board`, `appName: Waypoint`, `webDir: dist/public`)
+- Capacitor config: `capacitor.config.ts` (`appId: app.waypoint.board`, `appName: Woodstack`, `webDir: dist/public`)
 
 ## How it works
 
 ### Server address
 
-In a normal browser the client is served by the Waypoint server, so it keeps using relative URLs and the `waypoint_session` cookie. Nothing changes for web deployments.
+In a normal browser the client is served by the Woodstack server, so it keeps using relative URLs and the `waypoint_session` cookie. Nothing changes for web deployments.
 
 In the native apps the client is loaded from `capacitor://localhost` (iOS) or `https://localhost` (Android). `src/client/serverUrl.ts` provides:
 
 - `apiUrl(path)` for API calls and server routes
-- `wsUrl(path)` for live connections (Waypoint streams updates with server-sent events; the URL is derived the same way)
+- `wsUrl(path)` for live connections (Woodstack streams updates with server-sent events; the URL is derived the same way)
 - `assetUrl(url)` for files, avatars, backgrounds, and previews
 
 On the web these return the same relative paths as before. In the native apps they point at the saved server address. The address is stored with `@capacitor/preferences` (and mirrored to `localStorage`).
 
-First launch shows **Connect to Waypoint Server**. The app checks `GET /healthz`, which answers `{"ok":true,"app":"waypoint"}`, before saving the address. **Switch server** is on the sign-in screen and in the account menu.
+First launch shows **Connect to Woodstack Server**. The app checks `GET /healthz`, which answers `{"ok":true,"app":"waypoint"}`, before saving the address. **Switch server** is on the sign-in screen and in the account menu.
 
 ### Sign-in
 
 Native WebViews call the server cross-origin, and `SameSite=Lax` cookies are not reliably kept for those origins. The apps therefore use a Bearer session token:
 
-1. The app signs in with `POST /login` (alias `POST /api/auth/login`) and sends `X-Waypoint-Auth: bearer` (or `"tokenResponse": true` in the JSON body). The response then includes `token`, the same session token the cookie carries. Without that request header or field the response is unchanged.
+1. The app signs in with `POST /login` (alias `POST /api/auth/login`) and sends `X-Woodstack-Auth: bearer` (or `"tokenResponse": true` in the JSON body). The response then includes `token`, the same session token the cookie carries. Without that request header or field the response is unchanged.
 2. Later requests send `Authorization: Bearer <token>`.
 3. Images, CSS backgrounds, downloads, and the live-update stream cannot set headers, so `GET` requests for `/files/...`, board backgrounds, avatar originals, and `/api/events` also accept `?access_token=<token>`.
 4. `POST /logout` with the Bearer token deletes the session on the server.

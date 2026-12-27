@@ -1,15 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
-  <defs>
-    <linearGradient id="mc-ring-light" x1="96" y1="96" x2="416" y2="416" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.5"/>
-      <stop offset="100%" stop-color="#2563EB" stop-opacity="0.22"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" fill="#F8FAFC"/>
-  <circle cx="256" cy="256" r="168" stroke="url(#mc-ring-light)" stroke-width="3"/>
-  <path d="M256 72V88M256 424V440M72 256H88M424 256H440" stroke="#2563EB" stroke-opacity="0.5" stroke-width="4" stroke-linecap="round"/>
-  <path d="M256 108 Q256 256 404 256 Q256 256 256 404 Q256 256 108 256 Q256 256 256 108 Z" fill="#0F172A"/>
-  <path d="M256 256 L404 256 Q256 256 256 404 Z" fill="#2563EB" fill-opacity="0.55"/>
-  <circle cx="256" cy="256" r="34" fill="#F8FAFC"/>
-  <circle cx="256" cy="256" r="18" fill="#F59E0B"/>
+  <rect width="512" height="512" fill="#FAFAFA"/>
+  <path d="M256 40 C268 184, 328 244, 472 256 C328 268, 268 328, 256 472 C244 328, 184 268, 40 256 C184 244, 244 184, 256 40 Z" fill="#111318"/>
+  <polygon points="256,192 320,256 256,320 192,256" fill="#FAFAFA"/>
+  <polygon points="256,214 298,256 256,298 214,256" fill="#F97316"/>
 </svg>
