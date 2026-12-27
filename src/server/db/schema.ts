@@ -558,6 +558,48 @@ const MIGRATIONS: string[] = [
   ALTER TABLE boards ADD COLUMN view_preset TEXT;
   ALTER TABLE boards ADD COLUMN import_job_id TEXT;
   `,
+
+  // 19: Gantt baseline snapshots, plain-English board automation rules, saved filtered views
+  `
+  CREATE TABLE board_baselines (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    entries_json TEXT NOT NULL DEFAULT '[]',
+    created_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX board_baselines_board ON board_baselines(board_id, created_at DESC);
+
+  CREATE TABLE board_rules (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    prompt_text TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    trigger_type TEXT NOT NULL,
+    condition_json TEXT NOT NULL DEFAULT '{}',
+    action_type TEXT NOT NULL,
+    action_json TEXT NOT NULL DEFAULT '{}',
+    run_count INTEGER NOT NULL DEFAULT 0,
+    last_run_at TEXT,
+    created_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX board_rules_board ON board_rules(board_id, created_at DESC);
+
+  CREATE TABLE saved_views (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    view_type TEXT NOT NULL,
+    filter_json TEXT NOT NULL DEFAULT '{}',
+    created_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX saved_views_board ON saved_views(board_id, created_at DESC);
+  `,
 ]
 
 /** Migrations (0-based index) that rebuild tables and must run with foreign keys switched off. */

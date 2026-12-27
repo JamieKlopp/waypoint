@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for a security problem. Use the repository's private vulnerability reporting if it is enabled, or contact Klopp US LLC privately via https://woodstack.ai.
+Please do not open a public issue for a security problem. Use the repository's private vulnerability reporting if it is enabled, email **security@woodstack.ai**, or contact Klopp US LLC privately via https://woodstack.ai.
 
 Include the version or commit, steps to reproduce, and the impact. We will acknowledge the report and keep you updated.
 

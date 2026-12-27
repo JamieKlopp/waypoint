@@ -12,7 +12,7 @@ import { parseMiroUrl } from '../shared/miro'
 import { parseHex, SURFACE_SWATCHES } from '../shared/color'
 import { cardMatches, sortCards, type BoardFilters, type CardSort } from '../shared/boardView'
 import type { DueState } from '../shared/due'
-import type { ActivityEntry, BoardSummary, CardSummary, List, Visibility } from '../shared/types'
+import type { ActivityEntry, BoardSummary, CardSummary, List, SavedView, Visibility } from '../shared/types'
 import { dueOf, formatWhen } from './format'
 import { ActivityFeed } from './activityFeed'
 import { api, asset } from './api'
@@ -20,6 +20,7 @@ import { CardSheet } from './card'
 import { MiroEmbedSection } from './embedAdmin'
 import { ScheduleView } from './schedule'
 import { TableView } from './table'
+import { RulesDrawer } from './rulesDrawer'
 import { boardPath, go } from './route'
 import { viewPresetLabels } from '../shared/viewPresets'
 import { memberName, useStore } from './store'
@@ -149,6 +150,22 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
   const [sort, setSort] = useState<CardSort>('position')
   const [help, setHelp] = useState(false)
   const [settings, setSettings] = useState(false)
+  const [rulesOpen, setRulesOpen] = useState(false)
+  const [savedViews, setSavedViews] = useState<SavedView[]>([])
+  const [savingView, setSavingView] = useState(false)
+  const [newViewName, setNewViewName] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    api<{ views: SavedView[] }>(`api/boards/${encodeURIComponent(boardId)}/saved-views`)
+      .then((res) => {
+        if (alive) setSavedViews(res.views ?? [])
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [boardId])
   const [selected, setSelected] = useState<string | null>(null)
   const [composeFor, setComposeFor] = useState<string | null>(null)
   const [drag, setDragState] = useState<Drag | null>(null)
@@ -516,6 +533,9 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
           </div>
           <div className="board-tools">
             <MiroSyncButton boardId={board.id} canSync={board.canEdit && !board.archivedAt} />
+            <button type="button" className="ghost" onClick={() => setRulesOpen(true)}>
+              Rules
+            </button>
             <button type="button" className="ghost" onClick={() => go(boardPath(board.id, '/archive'))}>
               Archive
             </button>
@@ -592,7 +612,94 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
               Clear
             </button>
           )}
+          {board.canEdit && !board.archivedAt && (
+            savingView ? (
+              <span className="saved-view-form">
+                <input
+                  aria-label="Saved view name"
+                  placeholder="View name…"
+                  value={newViewName}
+                  onChange={(e) => setNewViewName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') { setSavingView(false); setNewViewName('') }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!newViewName.trim()}
+                  onClick={async () => {
+                    try {
+                      const viewType = view === 'table' || view === 'timeline' || view === 'gantt' || view === 'calendar' ? view : 'board'
+                      const res = await api<{ view: SavedView }>(`api/boards/${encodeURIComponent(board.id)}/saved-views`, {
+                        method: 'POST',
+                        body: JSON.stringify({ name: newViewName.trim(), viewType, filter: { ...filters, sort } }),
+                      })
+                      setSavedViews((prev) => [...prev, res.view])
+                      setNewViewName('')
+                      setSavingView(false)
+                      showToast({ text: `Saved view "${res.view.name}"` })
+                    } catch (err) {
+                      showToast({ text: messageOf(err) })
+                    }
+                  }}
+                >
+                  Save
+                </button>
+                <button type="button" className="text-btn" onClick={() => { setSavingView(false); setNewViewName('') }}>
+                  Cancel
+                </button>
+              </span>
+            ) : (
+              <button type="button" className="text-btn" onClick={() => setSavingView(true)}>
+                + Save view
+              </button>
+            )
+          )}
         </div>
+        {savedViews.length > 0 && (
+          <div className="saved-views-bar" aria-label="Saved views">
+            <span className="muted saved-views-label">Saved views:</span>
+            {savedViews.map((sv) => (
+              <span key={sv.id} className="saved-view-pill">
+                <button
+                  type="button"
+                  className="saved-view-apply"
+                  onClick={() => {
+                    setFilters({
+                      q: sv.filter.q ?? '',
+                      member: sv.filter.member ?? '',
+                      due: (sv.filter.due ?? '') as '' | DueState,
+                      files: !!sv.filter.files,
+                      labels: Array.isArray(sv.filter.labels) ? sv.filter.labels : [],
+                    })
+                    if (sv.filter.sort) setSort(sv.filter.sort as CardSort)
+                    go(boardPath(board.id, sv.viewType === 'board' ? '' : `/${sv.viewType}`))
+                  }}
+                >
+                  {sv.name}
+                </button>
+                {board.canEdit && (
+                  <button
+                    type="button"
+                    className="saved-view-del"
+                    aria-label={`Delete saved view ${sv.name}`}
+                    onClick={async () => {
+                      try {
+                        await api(`api/saved-views/${encodeURIComponent(sv.id)}`, { method: 'DELETE' })
+                        setSavedViews((prev) => prev.filter((x) => x.id !== sv.id))
+                      } catch (err) {
+                        showToast({ text: messageOf(err) })
+                      }
+                    }}
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        )}
         {current.labels.length > 0 && (view === 'board' || view === 'card' || scheduleView) && (
           <div className="label-filter" aria-label="Filter by label">
             {current.labels.map((label) => {
@@ -630,7 +737,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
           onOpen={(id) => go(boardPath(boardId, `/${view}?card=${encodeURIComponent(id)}`))}
         />
       ) : view === 'table' ? (
-        <TableView snapshot={current} members={members} onOpen={(id) => go(boardPath(boardId, `/table?card=${encodeURIComponent(id)}`))} />
+        <TableView snapshot={current} members={members} filterCard={visibleCard} onOpen={(id) => go(boardPath(boardId, `/table?card=${encodeURIComponent(id)}`))} />
       ) : (
         <div className="board-scroll">
           {renderLists()}
@@ -651,6 +758,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
       )}
       {help && <Help onClose={() => setHelp(false)} />}
       {settings && <BoardSettings board={board} onClose={() => setSettings(false)} />}
+      {rulesOpen && <RulesDrawer boardId={boardId} canEdit={board.canEdit && !board.archivedAt} onClose={() => setRulesOpen(false)} />}
     </div>
   )
 

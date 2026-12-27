@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { BoardSnapshot, CardDependency, CardSummary, DependencyType, Label, List, Member } from '../shared/types'
-import { addDays, dayDiff, formatShortDay, isWeekend, parseDay, todayKey } from '../shared/schedule'
+import type { BaselineEntry, BoardBaseline, BoardSnapshot, CardDependency, CardSummary, DependencyType, Label, List, Member, ScheduleRepairOption, ScheduleRepairProposal } from '../shared/types'
+import { addDays, dayDiff, formatShortDay, isWeekend, localDay, parseDay, todayKey } from '../shared/schedule'
 import {
   buildTimelineTree,
   computeCriticalPath,
@@ -90,6 +90,38 @@ export function ScheduleTimeline({
   const [bannerError, setBannerError] = useState('')
   const [busy, setBusy] = useState(false)
   const [aiBuilderOpen, setAiBuilderOpen] = useState(false)
+  const [baselines, setBaselines] = useState<BoardBaseline[]>([])
+  const [activeBaselineId, setActiveBaselineId] = useState<string>('')
+  const [repairOpen, setRepairOpen] = useState(false)
+  const [repairPrompt, setRepairPrompt] = useState('')
+  const [repairLoading, setRepairLoading] = useState(false)
+  const [repairProposal, setRepairProposal] = useState<ScheduleRepairProposal | null>(null)
+  const [repairError, setRepairError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    api<{ baselines: BoardBaseline[] }>(`api/boards/${encodeURIComponent(snapshot.board.id)}/baselines`)
+      .then((res) => {
+        if (!alive) return
+        setBaselines(res.baselines ?? [])
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [snapshot.board.id])
+
+  const activeBaseline = useMemo(
+    () => baselines.find((b) => b.id === activeBaselineId) ?? null,
+    [baselines, activeBaselineId],
+  )
+
+  const baselineByCard = useMemo(() => {
+    const map = new Map<string, BaselineEntry>()
+    if (!activeBaseline) return map
+    for (const e of activeBaseline.entries) map.set(e.cardId, e)
+    return map
+  }, [activeBaseline])
   const columns = useColumnLayout('timeline', snapshot.board.id, TIMELINE_COLUMNS)
   const gridTemplateColumns = gridTemplate(columns.layout, TIMELINE_COLUMNS)
   const gridTotalWidth = totalColumnsWidth(columns.layout, TIMELINE_COLUMNS)
@@ -1031,7 +1063,96 @@ export function ScheduleTimeline({
     return 'var(--accent)'
   }
 
-  const bodyHeight = Math.max(ROW_HEIGHT * 6, (visibleRows.length + (canEdit ? 1 : 0)) * ROW_HEIGHT)
+  const saveBaseline = async () => {
+    setBusy(true)
+    setBannerError('')
+    try {
+      const res = await api<{ baseline: BoardBaseline }>(`api/boards/${encodeURIComponent(snapshot.board.id)}/baselines`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      })
+      setBaselines((prev) => [res.baseline, ...prev])
+      setActiveBaselineId(res.baseline.id)
+      showToast({ text: `Saved baseline "${res.baseline.name}"` })
+    } catch (err) {
+      setBannerError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const deleteActiveBaseline = async () => {
+    if (!activeBaseline) return
+    setBusy(true)
+    try {
+      await api(`api/baselines/${encodeURIComponent(activeBaseline.id)}`, { method: 'DELETE' })
+      setBaselines((prev) => prev.filter((b) => b.id !== activeBaseline.id))
+      setActiveBaselineId('')
+      showToast({ text: `Deleted baseline "${activeBaseline.name}"` })
+    } catch (err) {
+      setBannerError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const runScheduleRepair = async () => {
+    setRepairLoading(true)
+    setRepairError('')
+    try {
+      const res = await api<ScheduleRepairProposal>(`api/boards/${encodeURIComponent(snapshot.board.id)}/ai/schedule-repair`, {
+        method: 'POST',
+        body: JSON.stringify({ prompt: repairPrompt.trim() || undefined, baselineId: activeBaselineId || undefined }),
+      })
+      setRepairProposal(res)
+    } catch (err) {
+      setRepairError(messageOf(err))
+    } finally {
+      setRepairLoading(false)
+    }
+  }
+
+  const applyRepairOption = async (opt: ScheduleRepairOption) => {
+    if (opt.changes.length === 0) return
+    setBusy(true)
+    setRepairError('')
+    try {
+      const before = captureCardSchedules(snapshot.cards)
+      await api(`api/boards/${encodeURIComponent(snapshot.board.id)}/timeline/apply-schedule`, {
+        method: 'POST',
+        body: JSON.stringify({ changes: opt.changes }),
+      })
+      const afterCards = snapshot.cards.map((c) => {
+        const ch = opt.changes.find((x) => x.cardId === c.id)
+        if (!ch) return c
+        return {
+          ...c,
+          startAt: ch.startAt !== undefined ? ch.startAt : c.startAt,
+          dueAt: ch.dueAt !== undefined ? ch.dueAt : c.dueAt,
+        }
+      })
+      const { beforeChanged, afterChanged } = diffCardSchedules(before, afterCards)
+      if (beforeChanged.length > 0) {
+        undo.push(
+          createMultiCardScheduleUndoEntry({
+            label: `Apply: ${opt.title}`,
+            beforeChanged,
+            afterChanged,
+            applySchedule: applyCardScheduleSnapshot,
+          }),
+        )
+      }
+      setRepairOpen(false)
+      showToast({ text: `Applied "${opt.title}" (${opt.changes.length} tasks updated)` })
+      await onRefresh()
+    } catch (err) {
+      setRepairError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+    const bodyHeight = Math.max(ROW_HEIGHT * 6, (visibleRows.length + (canEdit ? 1 : 0)) * ROW_HEIGHT)
 
   return (
     <div className="pm-timeline" data-pm-timeline="true">
@@ -1118,8 +1239,64 @@ export function ScheduleTimeline({
             onClick={() => setShowCriticalPath((v) => !v)}
             title="Highlight zero-slack critical path tasks and dependency links"
           >
-            Critical Path{showCriticalPath && cpm.criticalTaskIds.size > 0 ? ` (${cpm.criticalTaskIds.size})` : ''}
+            Critical Path{showCriticalPath && cpm.criticalTaskIds.size > 0 ? ` (${cpm.criticalTaskIds.size} · ${cpm.projectDurationDays}d)` : ''}
           </button>
+
+          {canEdit && (
+            <button
+              type="button"
+              className="pm-btn"
+              disabled={busy}
+              onClick={() => void saveBaseline()}
+              title="Snapshot current start and due dates as a Gantt baseline"
+            >
+              Save Baseline
+            </button>
+          )}
+
+          {baselines.length > 0 && (
+            <div className="pm-baseline-select-wrap">
+              <select
+                aria-label="Compare against baseline"
+                className="cal-select"
+                value={activeBaselineId}
+                onChange={(e) => setActiveBaselineId(e.target.value)}
+              >
+                <option value="">No baseline</option>
+                {baselines.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+              {activeBaseline && (
+                <>
+                  <button type="button" className="pm-btn" onClick={() => setActiveBaselineId('')} title="Hide baseline overlay">
+                    Clear
+                  </button>
+                  {canEdit && (
+                    <button type="button" className="pm-btn" disabled={busy} onClick={() => void deleteActiveBaseline()} title="Delete selected baseline">
+                      ×
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {canEdit && (
+            <button
+              type="button"
+              className="pm-btn"
+              onClick={() => {
+                setRepairOpen(true)
+                if (!repairProposal) void runScheduleRepair()
+              }}
+              title="Analyze critical path and overdue tasks for schedule recovery options"
+            >
+              Repair Schedule
+            </button>
+          )}
 
           <button
             type="button"
@@ -1628,6 +1805,35 @@ export function ScheduleTimeline({
                       void updateCardDates(card.id, clickedDay, endDay, { isMilestone: info.isMilestone, label: 'Schedule task' })
                     }}
                   >
+                    {(() => {
+                      const base = baselineByCard.get(card.id)
+                      if (!base) return null
+                      const bStart = localDay(base.startAt) ?? localDay(base.dueAt)
+                      const bEnd = localDay(base.dueAt) ?? localDay(base.startAt)
+                      if (!bStart || !bEnd) return null
+                      const bLeft = dayDiff(rangeStart, bStart) * dayPx
+                      const bWidth = Math.max(8, (dayDiff(bStart, bEnd) + 1) * dayPx)
+                      const curEnd = geom?.endDay ?? localDay(card.dueAt) ?? localDay(card.startAt)
+                      const slip = curEnd ? dayDiff(bEnd, curEnd) : 0
+                      return (
+                        <>
+                          <div
+                            className="pm-baseline-bar"
+                            style={{ left: bLeft, width: bWidth }}
+                            title={`Baseline (${activeBaseline?.name}): ${formatShortDay(bStart)} → ${formatShortDay(bEnd)}`}
+                          />
+                          {geom && slip !== 0 && (
+                            <span
+                              className={slip > 0 ? 'pm-slip-badge late' : 'pm-slip-badge early'}
+                              style={{ left: geom.left + geom.width + 6 }}
+                              title={`${slip > 0 ? 'Slipped' : 'Ahead by'} ${Math.abs(slip)}d vs baseline`}
+                            >
+                              {slip > 0 ? `+${slip}d` : `${slip}d`}
+                            </span>
+                          )}
+                        </>
+                      )
+                    })()}
                     {!geom ? (
                       canEdit && !row.isSummary ? (
                         <span className="pm-unscheduled-hint">Click timeline to schedule</span>
@@ -1913,6 +2119,73 @@ export function ScheduleTimeline({
             <button type="button" onClick={() => setSelectedDepId(null)}>
               Close
             </button>
+          </div>
+        </div>
+      )}
+      {repairOpen && canEdit && (
+        <div className="backdrop" onMouseDown={() => setRepairOpen(false)}>
+          <div className="dialog repair-dialog" role="dialog" aria-label="Schedule Repair" onMouseDown={(e) => e.stopPropagation()}>
+            <header className="dialog-head">
+              <h2>Schedule Repair</h2>
+              <button type="button" className="icon-btn" onClick={() => setRepairOpen(false)} aria-label="Close">×</button>
+            </header>
+            <div className="dialog-body">
+              <p className="muted">
+                Inspect critical-path and overdue slip, then apply a recovery option atomically (with Undo support).
+              </p>
+              <div className="repair-prompt-row">
+                <input
+                  value={repairPrompt}
+                  onChange={(e) => setRepairPrompt(e.target.value)}
+                  placeholder="Optional goal (e.g. Protect launch date, keep QA intact)…"
+                />
+                <button type="button" className="primary" onClick={() => void runScheduleRepair()} disabled={repairLoading}>
+                  {repairLoading ? 'Analyzing…' : 'Analyze'}
+                </button>
+              </div>
+              {repairError && <p className="banner bad">{repairError}</p>}
+              {repairProposal && (
+                <div className="repair-results">
+                  <div className="repair-summary-bar">
+                    <span>{repairProposal.summary}</span>
+                    <span className="pill">
+                      {repairProposal.source === 'ai' ? 'BYOAI' : 'Heuristic'} · {repairProposal.impactDays}d slip
+                    </span>
+                  </div>
+                  <div className="repair-options">
+                    {repairProposal.options.map((opt, idx) => (
+                      <div key={idx} className="repair-option-card">
+                        <div className="repair-option-head">
+                          <strong>{opt.title}</strong>
+                          <span className="muted">{opt.changes.length} task{opt.changes.length === 1 ? '' : 's'}</span>
+                        </div>
+                        <p className="muted">{opt.rationale}</p>
+                        {opt.changes.length > 0 && (
+                          <ul className="repair-changes-list">
+                            {opt.changes.slice(0, 6).map((ch) => (
+                              <li key={ch.cardId}>
+                                <strong>{ch.title ?? ch.cardId}</strong>:{' '}
+                                {ch.startAt ? formatShortDay(localDay(ch.startAt)!) : '—'} →{' '}
+                                {ch.dueAt ? formatShortDay(localDay(ch.dueAt)!) : '—'}
+                              </li>
+                            ))}
+                            {opt.changes.length > 6 && <li className="muted">+{opt.changes.length - 6} more…</li>}
+                          </ul>
+                        )}
+                        <button
+                          type="button"
+                          className="primary"
+                          disabled={busy || opt.changes.length === 0}
+                          onClick={() => void applyRepairOption(opt)}
+                        >
+                          Apply Option
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

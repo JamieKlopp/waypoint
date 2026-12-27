@@ -15,6 +15,7 @@ import { PeoplePage } from './people'
 import { ProfilePage } from './profile'
 import { boardPath, go, useRoute } from './route'
 import { SearchPage } from './search'
+import { MyWorkPage } from './myWork'
 import { JiraPage } from './jira'
 import { AdminPage } from './admin'
 import { ChangePasswordDialog, InviteAcceptPage, PeopleInvitesDialog } from './invites'
@@ -308,6 +309,9 @@ function Shell({ onSwitchServer }: { onSwitchServer: () => void }) {
           <a href="/" aria-current={route.name === 'home' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go('') }}>
             Boards
           </a>
+          <a href="/my-work" aria-current={route.name === 'my-work' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go('my-work') }}>
+            My Work
+          </a>
           <a href="/search" aria-current={route.name === 'search' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); go('search') }}>
             Search
           </a>
@@ -414,6 +418,7 @@ function Shell({ onSwitchServer }: { onSwitchServer: () => void }) {
       </header>
       <main className="main">
         {route.name === 'home' && <HomePage />}
+        {route.name === 'my-work' && <MyWorkPage />}
         {route.name === 'search' && <SearchPage />}
         {route.name === 'people' && <PeoplePage />}
         {route.name === 'profile' && <ProfilePage />}

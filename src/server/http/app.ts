@@ -83,6 +83,23 @@ import { addComment, deleteComment, editComment } from '../services/comments'
 import { addFile, addLink, attachmentInfo, openAttachment, removeAttachment, restoreAttachment } from '../services/attachments'
 import { isOfficeDocument, officePdf } from '../services/officePreview'
 import { searchCards, type SearchQuery } from '../services/search'
+import { applyAiPlan, parseAiPlan, previewAiPlan, undoAiPlanBatch } from '../services/aiPlan'
+import {
+  applyScheduleChanges,
+  createBaseline,
+  deleteBaseline,
+  listBaselines,
+  proposeScheduleRepair,
+} from '../services/baselines'
+import {
+  createBoardRule,
+  deleteBoardRule,
+  generateRuleFromPrompt,
+  listBoardRules,
+  updateBoardRule,
+} from '../services/rules'
+import { createSavedView, deleteSavedView, listSavedViews } from '../services/savedViews'
+import { getMyWork } from '../services/myWork'
 import { rollup } from '../services/rollup'
 import { importBoardExport, parseBoardExport, previewBoardExport } from '../services/importBoard'
 import { createCustomField, deleteCustomField, isCustomFieldType, listCustomFields, setCardCustomValue, updateCustomField } from '../services/customFields'
@@ -1569,6 +1586,133 @@ export function createApp(ctx: Ctx) {
       members: members ? memberMap : undefined,
     })
     return c.json(result, 201)
+  })
+
+  // Prompt-to-Full-Board Schema preview, atomic apply & one-click undo
+  app.post('/api/boards/:id/ai-plan/preview', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const prompt = strField(body, 'prompt', 4000) ?? ''
+    const result = await previewAiPlan(ctx, actor, c.req.param('id'), prompt)
+    return c.json(result)
+  })
+  app.post('/api/boards/:id/ai-plan/apply', async (c) => {
+    const actor = requireActor(c)
+    const boardId = c.req.param('id')
+    requireBoardAccess(ctx, actor.member, boardId, 'edit')
+    const body = await readJson(c)
+    const rawPlan = typeof body.plan === 'string' ? body.plan : JSON.stringify(body.plan ?? {})
+    const plan = parseAiPlan(rawPlan)
+    const result = applyAiPlan(ctx, boardId, actor.member.id, plan)
+    return c.json({ result, batchId: result.batchId }, 201)
+  })
+  app.post('/api/boards/:id/ai-plan/:batchId/undo', (c) => {
+    const actor = requireActor(c)
+    const undone = undoAiPlanBatch(ctx, actor, c.req.param('id'), c.req.param('batchId'))
+    return c.json({ ok: true, undone })
+  })
+
+  // Gantt Baseline Snapshots & BYOAI Schedule Repair
+  app.get('/api/boards/:id/baselines', (c) => {
+    const actor = requireActor(c)
+    return c.json({ baselines: listBaselines(ctx, actor, c.req.param('id')) })
+  })
+  app.post('/api/boards/:id/baselines', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c).catch(() => ({} as Record<string, unknown>))
+    const name = strField(body, 'name', 120)
+    return c.json({ baseline: createBaseline(ctx, actor, c.req.param('id'), name) }, 201)
+  })
+  app.delete('/api/baselines/:id', (c) => {
+    const actor = requireActor(c)
+    deleteBaseline(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+  app.post('/api/boards/:id/ai/schedule-repair', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c).catch(() => ({} as Record<string, unknown>))
+    const prompt = strField(body, 'prompt', 2000)
+    const baselineId = strField(body, 'baselineId', 80)
+    const proposal = await proposeScheduleRepair(ctx, actor, c.req.param('id'), { prompt, baselineId })
+    return c.json(proposal)
+  })
+  app.post('/api/boards/:id/timeline/apply-schedule', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const changes = Array.isArray(body.changes) ? body.changes : []
+    return c.json(applyScheduleChanges(ctx, actor, c.req.param('id'), changes))
+  })
+
+  // Plain-English Automations ("Prompt-to-Rule")
+  app.get('/api/boards/:id/rules', (c) => {
+    const actor = requireActor(c)
+    return c.json({ rules: listBoardRules(ctx, actor, c.req.param('id')) })
+  })
+  app.post('/api/boards/:id/rules', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const rule = createBoardRule(ctx, actor, c.req.param('id'), {
+      name: strField(body, 'name', 160),
+      promptText: strField(body, 'promptText', 1000),
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : true,
+      triggerType: String(body.triggerType ?? '') as any,
+      condition: body.condition && typeof body.condition === 'object' ? (body.condition as any) : {},
+      actionType: String(body.actionType ?? '') as any,
+      action: body.action && typeof body.action === 'object' ? (body.action as any) : {},
+    })
+    return c.json({ rule }, 201)
+  })
+  app.post('/api/boards/:id/rules/generate', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const prompt = strField(body, 'prompt', 1000) ?? ''
+    const generated = await generateRuleFromPrompt(ctx, actor, c.req.param('id'), prompt)
+    return c.json(generated)
+  })
+  app.patch('/api/rules/:id', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const rule = updateBoardRule(ctx, actor, c.req.param('id'), {
+      name: 'name' in body ? strField(body, 'name', 160) : undefined,
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+      triggerType: 'triggerType' in body ? (String(body.triggerType) as any) : undefined,
+      condition: body.condition && typeof body.condition === 'object' ? (body.condition as any) : undefined,
+      actionType: 'actionType' in body ? (String(body.actionType) as any) : undefined,
+      action: body.action && typeof body.action === 'object' ? (body.action as any) : undefined,
+    })
+    return c.json({ rule })
+  })
+  app.delete('/api/rules/:id', (c) => {
+    const actor = requireActor(c)
+    deleteBoardRule(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+
+  // Saved Filtered Views
+  app.get('/api/boards/:id/saved-views', (c) => {
+    const actor = requireActor(c)
+    return c.json({ views: listSavedViews(ctx, actor, c.req.param('id')) })
+  })
+  app.post('/api/boards/:id/saved-views', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const view = createSavedView(ctx, actor, c.req.param('id'), {
+      name: strField(body, 'name', 80) ?? '',
+      viewType: strField(body, 'viewType', 32) ?? 'board',
+      filter: body.filter && typeof body.filter === 'object' ? (body.filter as any) : {},
+    })
+    return c.json({ view }, 201)
+  })
+  app.delete('/api/saved-views/:id', (c) => {
+    const actor = requireActor(c)
+    deleteSavedView(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+
+  // Cross-Board "My Work" Inbox
+  app.get('/api/my-work', (c) => {
+    const actor = requireActor(c)
+    return c.json(getMyWork(ctx, actor.member))
   })
 
   // Custom fields CRUD & card values

@@ -608,3 +608,117 @@ export interface ImportJobSummary {
   finishedAt: string | null
   canUndo: boolean
 }
+
+export interface BaselineEntry {
+  cardId: string
+  title: string
+  startAt: string | null
+  dueAt: string | null
+}
+
+export interface BoardBaseline {
+  id: string
+  boardId: string
+  name: string
+  entries: BaselineEntry[]
+  createdBy: string | null
+  createdAt: string
+}
+
+export interface ScheduleRepairChange {
+  cardId: string
+  title?: string
+  startAt?: string | null
+  dueAt?: string | null
+}
+
+export interface ScheduleRepairOption {
+  title: string
+  rationale: string
+  changes: ScheduleRepairChange[]
+}
+
+export interface ScheduleRepairProposal {
+  summary: string
+  impactDays: number
+  source: 'ai' | 'heuristic'
+  options: ScheduleRepairOption[]
+}
+
+export type RuleTriggerType = 'card_created' | 'card_moved' | 'due_date_set' | 'dependency_unblocked'
+export type RuleActionType = 'move_to_list' | 'add_label' | 'assign_member' | 'set_due_complete' | 'set_custom_field' | 'notify_webhook'
+
+export interface RuleCondition {
+  listName?: string
+  labelName?: string
+  hasDueDate?: boolean
+}
+
+export interface RuleActionConfig {
+  listName?: string
+  labelName?: string
+  memberName?: string
+  dueComplete?: boolean
+  fieldName?: string
+  fieldValue?: string | number | boolean
+  webhookUrl?: string
+}
+
+export interface BoardRule {
+  id: string
+  boardId: string
+  name: string
+  promptText: string
+  enabled: boolean
+  triggerType: RuleTriggerType
+  condition: RuleCondition
+  actionType: RuleActionType
+  action: RuleActionConfig
+  runCount: number
+  lastRunAt: string | null
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SavedViewFilter {
+  q?: string
+  member?: string
+  due?: string
+  files?: boolean
+  labels?: string[]
+  sort?: string
+}
+
+export interface SavedView {
+  id: string
+  boardId: string
+  name: string
+  viewType: BoardDefaultView
+  filter: SavedViewFilter
+  createdBy: string | null
+  createdAt: string
+}
+
+export interface MyWorkItem {
+  cardId: string
+  boardId: string
+  boardTitle: string
+  boardColor: string
+  listId: string
+  listTitle: string
+  title: string
+  startAt: string | null
+  dueAt: string | null
+  dueComplete: boolean
+  percentComplete: number
+  labels: Array<{ id: string; name: string; color: string }>
+}
+
+export interface MyWorkResponse {
+  overdue: MyWorkItem[]
+  dueSoon: MyWorkItem[]
+  upcoming: MyWorkItem[]
+  noDueDate: MyWorkItem[]
+  total: number
+}

@@ -206,3 +206,39 @@ export interface ImportJobRow {
   created_at: string
   finished_at: string | null
 }
+
+export interface BoardBaselineRow {
+  id: string
+  board_id: string
+  name: string
+  entries_json: string
+  created_by: string | null
+  created_at: string
+}
+
+export interface BoardRuleRow {
+  id: string
+  board_id: string
+  name: string
+  prompt_text: string
+  enabled: number
+  trigger_type: string
+  condition_json: string
+  action_type: string
+  action_json: string
+  run_count: number
+  last_run_at: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface SavedViewRow {
+  id: string
+  board_id: string
+  name: string
+  view_type: string
+  filter_json: string
+  created_by: string | null
+  created_at: string
+}

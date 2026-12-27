@@ -162,6 +162,24 @@ export function AiPmBuilderWindow({
   const [loadingJobs, setLoadingJobs] = useState(true)
   const [aiStatus, setAiStatus] = useState<{ configured: boolean; provider: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
+  const [applyingPlan, setApplyingPlan] = useState(false)
+  const [undoingBatch, setUndoingBatch] = useState(false)
+  const [planPreview, setPlanPreview] = useState<{
+    plan: unknown
+    source: 'ai' | 'heuristic'
+    diff: {
+      newLists: string[]
+      reusedLists: string[]
+      newLabels: string[]
+      newCustomFields: Array<{ name: string; fieldType: string }>
+      cardCount: number
+      dependencyCount: number
+      viewPreset: string | null
+      defaultView: string | null
+    }
+  } | null>(null)
+  const [lastBatch, setLastBatch] = useState<{ batchId: string; summary: string } | null>(null)
   const [error, setError] = useState('')
 
   // Voice dictation state
@@ -368,6 +386,62 @@ export function AiPmBuilderWindow({
     }
   }
 
+  async function handlePreviewPlan() {
+    const text = prompt.trim()
+    if (!text || previewing || submitting) return
+    if (listening) stopVoice()
+    setPreviewing(true)
+    setError('')
+    try {
+      const res = await api<typeof planPreview>(`api/boards/${boardId}/ai-plan/preview`, {
+        method: 'POST',
+        body: JSON.stringify({ prompt: text }),
+      })
+      setPlanPreview(res)
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setPreviewing(false)
+    }
+  }
+
+  async function handleApplyPreview() {
+    if (!planPreview || applyingPlan) return
+    setApplyingPlan(true)
+    setError('')
+    try {
+      const res = await api<{ result: { summary: string }; batchId: string }>(`api/boards/${boardId}/ai-plan/apply`, {
+        method: 'POST',
+        body: JSON.stringify({ plan: planPreview.plan }),
+      })
+      setLastBatch({ batchId: res.batchId, summary: res.result.summary })
+      setPlanPreview(null)
+      setPrompt('')
+      await refreshRef.current()
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setApplyingPlan(false)
+    }
+  }
+
+  async function handleUndoBatch() {
+    if (!lastBatch || undoingBatch) return
+    setUndoingBatch(true)
+    setError('')
+    try {
+      await api(`api/boards/${boardId}/ai-plan/${encodeURIComponent(lastBatch.batchId)}/undo`, {
+        method: 'POST',
+      })
+      setLastBatch(null)
+      await refreshRef.current()
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setUndoingBatch(false)
+    }
+  }
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     void submitPrompt()
@@ -476,6 +550,16 @@ export function AiPmBuilderWindow({
             <span className="ai-pm-shortcut-hint" aria-hidden="true">⌘/Ctrl+Enter</span>
 
             <button
+              type="button"
+              className="ghost ai-pm-preview-btn"
+              disabled={previewing || submitting || !prompt.trim()}
+              onClick={() => void handlePreviewPlan()}
+              title="Preview full board schema (lists, custom fields, labels, cards, dependencies) before applying"
+            >
+              {previewing ? 'Previewing…' : 'Preview schema'}
+            </button>
+
+            <button
               type="submit"
               className="primary ai-pm-submit"
               disabled={submitting || !prompt.trim()}
@@ -484,6 +568,53 @@ export function AiPmBuilderWindow({
             </button>
           </div>
         </form>
+
+        {planPreview && (
+          <div className="ai-pm-preview-card" role="region" aria-label="Board schema preview">
+            <div className="ai-pm-preview-head">
+              <strong>Board Schema Diff</strong>
+              <span className="pill">{planPreview.source === 'ai' ? 'BYOAI' : 'Starter template'}</span>
+            </div>
+            <ul className="ai-pm-diff-list">
+              <li>
+                Lists: +{planPreview.diff.newLists.length} new
+                {planPreview.diff.reusedLists.length ? ` (${planPreview.diff.reusedLists.length} reused)` : ''}
+                {planPreview.diff.newLists.length ? ` — ${planPreview.diff.newLists.join(', ')}` : ''}
+              </li>
+              <li>Tasks: +{planPreview.diff.cardCount} · Dependencies: +{planPreview.diff.dependencyCount}</li>
+              {planPreview.diff.newCustomFields.length > 0 && (
+                <li>
+                  Custom fields: +{planPreview.diff.newCustomFields.map((f) => `${f.name} (${f.fieldType})`).join(', ')}
+                </li>
+              )}
+              {planPreview.diff.newLabels.length > 0 && (
+                <li>Labels: +{planPreview.diff.newLabels.join(', ')}</li>
+              )}
+              {(planPreview.diff.defaultView || planPreview.diff.viewPreset) && (
+                <li>
+                  View: {[planPreview.diff.defaultView, planPreview.diff.viewPreset].filter(Boolean).join(' · ')}
+                </li>
+              )}
+            </ul>
+            <div className="ai-pm-preview-actions">
+              <button type="button" className="ghost" onClick={() => setPlanPreview(null)} disabled={applyingPlan}>
+                Cancel
+              </button>
+              <button type="button" className="primary" onClick={() => void handleApplyPreview()} disabled={applyingPlan}>
+                {applyingPlan ? 'Applying…' : 'Apply full board'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {lastBatch && (
+          <div className="ai-pm-undo-banner" role="status">
+            <span>{lastBatch.summary}</span>
+            <button type="button" className="ghost" onClick={() => void handleUndoBatch()} disabled={undoingBatch}>
+              {undoingBatch ? 'Undoing…' : 'Undo build'}
+            </button>
+          </div>
+        )}
 
         {error && (
           <p className="banner bad ai-pm-banner" role="alert">

@@ -3,6 +3,7 @@ import { href } from './api'
 
 export type Route =
   | { name: 'home' }
+  | { name: 'my-work' }
   | { name: 'search' }
   | { name: 'people' }
   | { name: 'profile' }
@@ -19,6 +20,7 @@ export function parseRoute(pathname = location.pathname): Route {
   if (base && (path === base || path.startsWith(`${base}/`))) path = path.slice(base.length) || '/'
   if (!path.startsWith('/')) path = `/${path}`
   const parts = path.split('/').filter(Boolean)
+  if (parts[0] === 'my-work') return { name: 'my-work' }
   if (parts[0] === 'search') return { name: 'search' }
   if (parts[0] === 'people') return { name: 'people' }
   if (parts[0] === 'profile') return { name: 'profile' }

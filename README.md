@@ -119,9 +119,15 @@ The runner, which can be a webhook automation or any service that calls a langua
 
 These internal endpoints accept only direct loopback requests.
 
+## Shipped highlights
+
+- **Published container images:** Versioned multi-arch images published to GHCR (`ghcr.io/jamieklopp/woodstack`).
+- **Competitor migration hub (`/import`):** Near-one-click importers for **Trello** (JSON/API), **Asana** (CSV), **Monday.com** (CSV/XLSX), **Jira** (CSV), **ClickUp** (CSV), **Smartsheet** (XLSX/CSV), and **Airtable** (Table CSV preset) with preview, people mapping, familiar view presets, and one-click undo.
+- **AI Project Builder & Schedule Repair (BYOAI):** Prompt-to-full-board schema generation (lists, custom fields, labels, tasks, dependencies, view presets) with preview and one-click undo, plus Critical-Path highlighting, Gantt Baseline snapshots, and BYOAI Schedule Repair.
+- **Plain-English Automations & PM Primitives:** Local deterministic rule engine authored from plain English with zero runtime token cost, table column footer rollups (`COUNT`, `SUM`, `AVG`, `% COMPLETE`), saved filtered views, and a cross-board **My Work** inbox (`/my-work`).
+
 ## Roadmap
 
-- Near-one-click competitor migration (Trello, Asana, Monday.com)
 - Enterprise identity: Multi-factor authentication (MFA) and native SAML 2.0 / OIDC SSO (not yet shipped; header auth behind a trusted reverse proxy is available today)
 - Tamper-evident immutable audit logging and self-serve email invites / password reset
 

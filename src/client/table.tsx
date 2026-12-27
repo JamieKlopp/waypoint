@@ -1,4 +1,4 @@
-import type { BoardSnapshot, CustomFieldDef, CustomFieldValue, Member } from '../shared/types'
+import type { BoardSnapshot, CardSummary, CustomFieldDef, CustomFieldValue, Member } from '../shared/types'
 import { viewPresetLabels } from '../shared/viewPresets'
 import { dueOf, formatWhen } from './format'
 import { memberById } from './ui'
@@ -17,20 +17,62 @@ function renderCustomCell(field: CustomFieldDef, value: CustomFieldValue | undef
   return String(value)
 }
 
+function summarizeCustomColumn(field: CustomFieldDef, cards: CardSummary[]): string {
+  if (cards.length === 0) return ''
+  if (field.fieldType === 'number') {
+    const nums: number[] = []
+    for (const c of cards) {
+      const v = c.customValues?.[field.id]
+      if (typeof v === 'number' && Number.isFinite(v)) nums.push(v)
+      else if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) nums.push(Number(v))
+    }
+    if (nums.length === 0) return '—'
+    const sum = nums.reduce((a, b) => a + b, 0)
+    const avg = sum / nums.length
+    const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
+    return `SUM ${fmt(sum)} · AVG ${fmt(avg)}`
+  }
+  if (field.fieldType === 'checkbox') {
+    let checked = 0
+    for (const c of cards) {
+      if (c.customValues?.[field.id] === true) checked++
+    }
+    const pct = Math.round((checked / cards.length) * 100)
+    return `COUNT ${checked}/${cards.length} (${pct}%)`
+  }
+  let filled = 0
+  for (const c of cards) {
+    const v = c.customValues?.[field.id]
+    if (v !== undefined && v !== null && v !== '' && (!Array.isArray(v) || v.length > 0)) filled++
+  }
+  return `COUNT ${filled}`
+}
+
 export function TableView({
   snapshot,
   members,
   onOpen,
+  filterCard,
 }: {
   snapshot: BoardSnapshot
   members: Member[]
   onOpen: (cardId: string) => void
+  filterCard?: (card: CardSummary) => boolean
 }) {
   const lists = new Map(snapshot.lists.map((list) => [list.id, list.title]))
   const labels = new Map(snapshot.labels.map((label) => [label.id, label.name || label.color]))
-  const cards = snapshot.cards.filter((card) => !card.archivedAt)
+  const cards = snapshot.cards.filter((card) => !card.archivedAt && (!filterCard || filterCard(card)))
   const customFields = snapshot.customFields ?? []
   const preset = viewPresetLabels(snapshot.board.viewPreset)
+
+  const completePct =
+    cards.length > 0
+      ? Math.round(
+          cards.reduce((sum, c) => sum + (c.dueComplete ? 100 : Math.max(0, Math.min(100, c.percentComplete ?? 0))), 0) /
+            cards.length,
+        )
+      : 0
+
   return (
     <div className="table-wrap">
       <table className="board-table">
@@ -66,6 +108,21 @@ export function TableView({
             </tr>
           ))}
         </tbody>
+        {cards.length > 0 && (
+          <tfoot className="table-rollup-foot">
+            <tr>
+              <td>COUNT {cards.length}</td>
+              <td />
+              <td />
+              <td />
+              <td />
+              <td>{completePct}% COMPLETE</td>
+              {customFields.map((cf) => (
+                <td key={cf.id}>{summarizeCustomColumn(cf, cards)}</td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
       {cards.length === 0 && <p className="empty">No open {preset.cardPlural.toLowerCase()}.</p>}
     </div>

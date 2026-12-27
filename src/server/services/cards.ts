@@ -1,3 +1,4 @@
+import { evaluateBoardRules, evaluateDependencyUnblockedRules } from './rules'
 import type { Ctx } from '../context'
 import type { CardDetail, CardRef, CardRelation, CardSummary, Checklist, Comment, JiraLink } from '../../shared/types'
 import { newId } from '../util/ids'
@@ -145,6 +146,8 @@ export function createCard(ctx: Ctx, actor: Actor, listId: string, input: Create
     if (c.description) notifyMentions(ctx, { text: c.description, actor: actor.member, card: c, boardTitle: access.board.title })
     return c
   })
+  evaluateBoardRules(ctx, actor, list.board_id, 'card_created', card.id)
+  if (card.due_at) evaluateBoardRules(ctx, actor, list.board_id, 'due_date_set', card.id)
   publish(ctx, actor, list.board_id, card.id)
   return cardSummary(ctx, card.id)
 }
@@ -440,6 +443,12 @@ export function updateCard(ctx: Ctx, actor: Actor, cardId: string, patch: Update
       })
     }
   })
+  if (patch.dueAt !== undefined && next.due_at && next.due_at !== card.due_at) {
+    evaluateBoardRules(ctx, actor, card.board_id, 'due_date_set', cardId)
+  }
+  if (patch.dueComplete === true && !card.due_complete) {
+    evaluateDependencyUnblockedRules(ctx, actor, card.board_id, cardId)
+  }
   publish(ctx, actor, card.board_id, cardId)
   return cardSummary(ctx, cardId)
 }
@@ -509,6 +518,9 @@ export function moveCard(ctx: Ctx, actor: Actor, cardId: string, input: MoveCard
       }
     }
   })
+  if (target.id !== card.list_id) {
+    evaluateBoardRules(ctx, actor, target.board_id, 'card_moved', cardId)
+  }
   publish(ctx, actor, card.board_id, cardId)
   if (crossBoard) {
     publish(ctx, actor, target.board_id, cardId)
