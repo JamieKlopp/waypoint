@@ -3,6 +3,7 @@ import { api } from './api'
 import { shareOrigin } from './serverUrl'
 import { basePath } from './api'
 import { Dialog, messageOf } from './ui'
+import { ByoaiProviderPanel } from './byoaiPanel'
 
 interface TokenInfo {
   id: string
@@ -52,7 +53,7 @@ function CopyField({ label, value, hint }: { label: string; value: string; hint?
   )
 }
 
-export function AiConnectorsDialog({ onClose }: { onClose: () => void }) {
+export function AiConnectorsDialog({ onClose, isAdmin = false }: { onClose: () => void; isAdmin?: boolean }) {
   const [tokens, setTokens] = useState<TokenInfo[]>([])
   const [name, setName] = useState('')
   const [access, setAccess] = useState<'read' | 'write'>('read')
@@ -61,6 +62,7 @@ export function AiConnectorsDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const base = serverBase()
+  const [tab, setTab] = useState<'agents' | 'byoai'>('agents')
   const shown = created ?? 'wp_live_YOUR_TOKEN'
 
   const load = useCallback(async () => {
@@ -125,6 +127,19 @@ export function AiConnectorsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog title="AI Connectors" onClose={onClose} wide>
+      {isAdmin && (
+        <div className="ai-tabs" role="tablist" aria-label="AI Connectors sections">
+          <button type="button" role="tab" aria-selected={tab === 'agents'} className={tab === 'agents' ? 'ai-tab on' : 'ai-tab'} onClick={() => setTab('agents')}>
+            AI agents
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'byoai'} className={tab === 'byoai' ? 'ai-tab on' : 'ai-tab'} onClick={() => setTab('byoai')}>
+            BYOAI Provider
+          </button>
+        </div>
+      )}
+      {isAdmin && tab === 'byoai' ? (
+        <ByoaiProviderPanel />
+      ) : (
       <div className="ai-connectors">
         <p className="muted">
           Connect AI agents such as Grok Bot, Gemini, Meta Muse, Claude, ChatGPT, and Cursor to this Waypoint server. Create a scoped API
@@ -238,6 +253,7 @@ export function AiConnectorsDialog({ onClose }: { onClose: () => void }) {
           />
         </section>
       </div>
+      )}
     </Dialog>
   )
 }

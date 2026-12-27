@@ -52,6 +52,14 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
 }
 
+const AI_PROVIDER_LABELS: Record<string, string> = {
+  gemini: 'Google Gemini',
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  xai: 'xAI (Grok)',
+  ollama: 'Ollama',
+}
+
 const EXAMPLE_PROMPTS = [
   'Build a 4-week product launch plan with phases and milestones',
   'Add a QA & release phase after the last task',
@@ -152,6 +160,7 @@ export function AiPmBuilderWindow({
   const [prompt, setPrompt] = useState('')
   const [jobs, setJobs] = useState<AiPmJob[]>([])
   const [loadingJobs, setLoadingJobs] = useState(true)
+  const [aiStatus, setAiStatus] = useState<{ configured: boolean; provider: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -241,6 +250,21 @@ export function AiPmBuilderWindow({
 
   // Cleanup voice on unmount
   useEffect(() => () => stopVoice(), [stopVoice])
+
+  // Check whether the AI Project Builder has an AI provider (BYOAI) or webhook ready
+  useEffect(() => {
+    let active = true
+    api<{ configured: boolean; provider: string }>('api/ai/status')
+      .then((data) => {
+        if (active) setAiStatus(data)
+      })
+      .catch(() => {
+        /* non-fatal */
+      })
+    return () => {
+      active = false
+    }
+  }, [boardId])
 
   // Load recent jobs on open
   useEffect(() => {
@@ -389,6 +413,17 @@ export function AiPmBuilderWindow({
         <p className="ai-pm-intro">
           Type or speak a project plan for <strong>{boardTitle}</strong>. Tasks, nested phases, milestones, and dependencies will appear live on your {viewLabel.toLowerCase()}.
         </p>
+
+        {aiStatus && !aiStatus.configured && (
+          <p className="banner bad ai-pm-banner" role="status" data-ai-pm-unconfigured="true">
+            No AI provider is connected yet. A workspace admin can connect one under AI Connectors, BYOAI Provider.
+          </p>
+        )}
+        {aiStatus?.configured && aiStatus.provider !== 'webhook' && (
+          <p className="muted ai-pm-provider" data-ai-pm-provider={aiStatus.provider}>
+            Runs on this workspace&apos;s own {AI_PROVIDER_LABELS[aiStatus.provider] ?? 'AI'} account.
+          </p>
+        )}
 
         <form className="ai-pm-form" onSubmit={handleSubmit}>
           <div className="ai-pm-textarea-wrap">

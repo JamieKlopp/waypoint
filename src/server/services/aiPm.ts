@@ -9,6 +9,12 @@ import { requireBoardAccess } from './permissions'
 import { moveCard, updateCard } from './cards'
 import { createDependency, createTimelineTask, deleteDependency, dependencyDto } from './timeline'
 import type { Actor, BoardRow, CardDependencyRow, CardRow, ListRow, MemberRow } from './rows'
+import { isDirectProvider, providerMeta, resolveAiProvider } from './aiProviders'
+import { runDirectAiPlan } from './aiPlan'
+
+function scrubSecret(message: string, secret: string | null): string {
+  return secret && secret.length >= 4 ? message.split(secret).join('[redacted]') : message
+}
 
 export const AI_PM_COOLDOWN_MS = 5_000
 export const AI_PM_MAX_JOBS_PER_BOARD = 25
@@ -202,7 +208,10 @@ export function submitAiPmPrompt(
   storeJob(job)
   emitJobUpdate(ctx, job)
 
-  const cfg = resolveAiPmWebhookConfig(opts.env ?? process.env)
+  const env = opts.env ?? process.env
+  const active = resolveAiProvider(ctx, env)
+  const direct = isDirectProvider(active.provider) && active.enabled
+  const cfg = active.provider === 'webhook' && active.enabled ? resolveAiPmWebhookConfig(env) : null
   const payload = {
     requestId: job.id,
     boardId,
@@ -213,9 +222,33 @@ export function submitAiPmPrompt(
   }
 
   const dispatch = (async () => {
+    if (direct) {
+      job.status = 'running'
+      job.message = `Asking ${providerMeta(active.provider).label} to draft the plan…`
+      job.updatedAt = ctx.now().toISOString()
+      emitJobUpdate(ctx, job)
+      try {
+        const result = await runDirectAiPlan(ctx, boardId, actor.member.id, prompt, { env, fetchImpl: opts.fetchImpl })
+        job.status = 'done'
+        job.createdCount = result.createdCount
+        job.dependencyCount = result.dependencyCount
+        job.summary = result.summary
+        job.message = result.summary
+      } catch (err) {
+        job.status = 'error'
+        const msg = err instanceof Error ? err.message : 'The AI provider failed'
+        job.message = (scrubSecret(msg, active.apiKey)).slice(0, 1000)
+      }
+      job.updatedAt = ctx.now().toISOString()
+      emitJobUpdate(ctx, job)
+      return
+    }
     if (!cfg) {
       job.status = 'error'
-      job.message = 'AI Project Builder webhook is not configured on this server'
+      job.message =
+        active.provider === 'webhook'
+          ? 'AI Project Builder webhook is not configured on this server'
+          : 'The AI Project Builder is not configured on this server. A workspace admin can connect an AI provider in AI Connectors.'
       job.updatedAt = ctx.now().toISOString()
       emitJobUpdate(ctx, job)
       return

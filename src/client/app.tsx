@@ -431,7 +431,7 @@ function Shell({ onSwitchServer }: { onSwitchServer: () => void }) {
           }}
         />
       )}
-      {aiConnectorsOpen && me && <AiConnectorsDialog onClose={() => setAiConnectorsOpen(false)} />}
+      {aiConnectorsOpen && me && <AiConnectorsDialog onClose={() => setAiConnectorsOpen(false)} isAdmin={me.role === 'admin'} />}
       {changingPassword && session?.authMode === 'password' && me && (
         <ChangePasswordDialog
           hasPassword={!!me.hasPassword}

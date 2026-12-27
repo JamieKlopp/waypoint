@@ -180,3 +180,48 @@ curl -s https://waypoint.example.com/mcp \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_boards","arguments":{}}}'
 ```
+
+
+## 5. Bring your own AI (BYOAI)
+
+Waypoint supports BYOAI in two ways, and in both the AI compute runs on your own AI account:
+
+1. **Agent-driven (sections 1 to 4).** Connect your own Grok Bot, Gemini, Claude, ChatGPT, Meta Muse, or Cursor to Waypoint through MCP or the OpenAPI spec. The agent uses your existing AI subscription, and Waypoint only stores scoped API tokens.
+2. **In-app AI Project Builder.** A workspace admin can point the built-in AI Project Builder at the workspace's own provider under **AI Connectors**, **BYOAI Provider**. Waypoint calls that provider directly, so there is no per-seat AI markup and no webhook runner is required.
+
+### Providers
+
+| Provider | Default model | API key | Endpoint |
+| --- | --- | --- | --- |
+| Google Gemini (`gemini`) | `gemini-2.5-flash` | required, sent as `x-goog-api-key` | `https://generativelanguage.googleapis.com/v1beta` |
+| OpenAI (`openai`) | `gpt-4o-mini` | required | `https://api.openai.com/v1` |
+| Anthropic (`anthropic`) | `claude-sonnet-4-5` | required | `https://api.anthropic.com/v1` |
+| xAI Grok (`xai`) | `grok-3-mini` | required | `https://api.x.ai/v1` |
+| Ollama / OpenAI-compatible (`ollama`) | `llama3.2` | optional | base URL, default `http://127.0.0.1:11434/v1` |
+| Custom webhook (`webhook`) | n/a | n/a | `WAYPOINT_AI_WEBHOOK_URL` |
+| Off (`none`) | n/a | n/a | n/a |
+
+When a direct provider is active, Waypoint asks it for a strict JSON plan (`summary`, `lists` with `cards`, optional `checklist` items and dates, and `dependencies` with FS, SS, FF, or SF types), validates it, and creates the lists, cards, checklists, priority labels, and dependencies on the board in one transaction. Progress and the result appear in the AI Project Builder window as before.
+
+### Settings and security
+
+- Only workspace admins can view or change provider settings, and only from a signed-in session. API tokens are refused on `/api/ai/*`.
+- API keys are encrypted with AES-256-GCM before they are stored. The encryption key is derived from `WAYPOINT_ENCRYPTION_KEY`, or from `WAYPOINT_SESSION_SECRET` if that is not set. If neither is set, Waypoint uses a built-in development key and logs a warning, so set `WAYPOINT_ENCRYPTION_KEY` on any real install.
+- No endpoint returns a saved key. Settings responses include only `hasApiKey` and a hint with the last 4 characters.
+- `GET /api/ai/settings` returns the full sanitized settings to admins and a minimal `{ configured, provider }` status to other signed-in users. `GET /api/ai/status` always returns the minimal status.
+- `PUT /api/ai/settings` accepts `provider`, `model`, `baseUrl`, `apiKey`, `clearApiKey`, and `enabled`. Leaving out `apiKey` keeps the saved key.
+- `POST /api/ai/settings/test` checks connectivity and authentication and returns `{ ok, provider, model, latencyMs, error? }`. It can test unsaved values passed in the body.
+
+### Environment variables
+
+If no settings have been saved in the UI, these environment variables can configure the provider instead:
+
+| Variable | Purpose |
+| --- | --- |
+| `WAYPOINT_AI_PROVIDER` | `gemini`, `openai`, `anthropic`, `xai`, `ollama`, `webhook`, or `none` |
+| `WAYPOINT_AI_API_KEY` | API key for the provider above |
+| `WAYPOINT_AI_MODEL` | Optional model override |
+| `WAYPOINT_AI_BASE_URL` | Optional base URL for `ollama` / OpenAI-compatible servers |
+| `WAYPOINT_ENCRYPTION_KEY` | Secret used to encrypt saved API keys |
+
+Once an admin saves settings in the UI, the saved settings take precedence over these variables. If neither saved settings nor `WAYPOINT_AI_PROVIDER` exist, the builder keeps using the webhook when `WAYPOINT_AI_WEBHOOK_URL` and `WAYPOINT_AI_WEBHOOK_SECRET` are set.

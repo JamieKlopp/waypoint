@@ -2,12 +2,25 @@ import type { Hono } from 'hono'
 import type { Context } from 'hono'
 import type { Ctx } from '../context'
 import { resolveAuth } from '../auth'
-import { forbidden } from '../util/errors'
+import { badRequest, forbidden } from '../util/errors'
 import { readJson, requireActor, type AppEnv } from './helpers'
 import { assertSessionAuth, createApiToken, listApiTokens, revokeApiToken } from '../services/apiTokens'
 import { handleMcpPayload, parseError, MCP_PROTOCOL_VERSIONS } from '../mcp/server'
 import { MCP_TOOLS } from '../mcp/tools'
 import { buildOpenApiSpec } from '../openapi'
+import { isWorkspaceAdmin } from '../services/feedback'
+import {
+  getAiSettingsView,
+  getAiStatus,
+  isDirectProvider,
+  providerMeta,
+  resolveAiProvider,
+  saveAiSettings,
+  testProviderConnection,
+  type AiProviderId,
+  AI_PROVIDERS,
+} from '../services/aiProviders'
+import { resolveAiPmWebhookConfig } from '../services/aiPm'
 
 const MCP_CORS_HEADERS = {
   'access-control-allow-origin': '*',
@@ -61,6 +74,60 @@ export function registerConnectorRoutes(app: Hono<AppEnv>, ctx: Ctx): void {
   app.delete('/api/tokens/:id', (c) => {
     const actor = sessionActor(c)
     return c.json({ token: revokeApiToken(ctx, actor, c.req.param('id')) })
+  })
+
+
+  // ---- BYOAI provider settings (AI Project Builder on the workspace's own AI account) ----
+  app.get('/api/ai/settings', (c) => {
+    const actor = sessionActor(c)
+    if (!isWorkspaceAdmin(actor)) return c.json(getAiStatus(ctx), 200, { 'cache-control': 'no-store' })
+    return c.json(getAiSettingsView(ctx), 200, { 'cache-control': 'no-store' })
+  })
+
+  app.get('/api/ai/status', (c) => {
+    sessionActor(c)
+    return c.json(getAiStatus(ctx), 200, { 'cache-control': 'no-store' })
+  })
+
+  app.put('/api/ai/settings', async (c) => {
+    const actor = sessionActor(c)
+    if (!isWorkspaceAdmin(actor)) throw forbidden('Only workspace admins can change AI provider settings')
+    const body = await readJson(c, 16_000)
+    return c.json(saveAiSettings(ctx, actor.member.id, body), 200, { 'cache-control': 'no-store' })
+  })
+
+  app.post('/api/ai/settings/test', async (c) => {
+    const actor = sessionActor(c)
+    if (!isWorkspaceAdmin(actor)) throw forbidden('Only workspace admins can test AI provider settings')
+    const body = await readJson(c, 16_000)
+    const saved = resolveAiProvider(ctx)
+
+    let provider: AiProviderId = saved.provider
+    if (body.provider !== undefined) {
+      const p = String(body.provider).trim().toLowerCase()
+      if (!(AI_PROVIDERS as string[]).includes(p)) throw badRequest('Unknown provider')
+      provider = p as AiProviderId
+    }
+    const sameProvider = provider === saved.provider
+    const model = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : sameProvider ? saved.model : providerMeta(provider).defaultModel
+    const baseUrl =
+      typeof body.baseUrl === 'string' && body.baseUrl.trim() ? body.baseUrl.trim() : sameProvider ? saved.baseUrl : providerMeta(provider).defaultBaseUrl
+    const suppliedKey = typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : null
+    const apiKey = suppliedKey ?? (sameProvider ? saved.apiKey : null)
+
+    if (provider === 'webhook') {
+      const ok = !!resolveAiPmWebhookConfig()
+      return c.json(
+        { ok, provider, model: null, latencyMs: 0, ...(ok ? {} : { error: 'WAYPOINT_AI_WEBHOOK_URL and WAYPOINT_AI_WEBHOOK_SECRET are not both set' }) },
+        200,
+        { 'cache-control': 'no-store' },
+      )
+    }
+    if (!isDirectProvider(provider)) {
+      return c.json({ ok: false, provider, model: null, latencyMs: 0, error: 'No AI provider is selected' }, 200, { 'cache-control': 'no-store' })
+    }
+    const result = await testProviderConnection({ provider, model, baseUrl, apiKey })
+    return c.json(result, 200, { 'cache-control': 'no-store' })
   })
 
   // ---- OpenAPI 3.1 spec (public; describes the API but contains no data) ----

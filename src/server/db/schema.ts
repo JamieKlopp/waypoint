@@ -503,6 +503,21 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX api_tokens_member ON api_tokens(member_id, created_at);
   `,
+  `
+  -- BYOAI provider settings (migration 17). One row ('default') holds the workspace's own AI provider.
+  -- The API key is stored only as AES-256-GCM ciphertext; api_key_hint keeps the last 4 characters for display.
+  CREATE TABLE ai_provider_settings (
+    id TEXT PRIMARY KEY CHECK (id = 'default'),
+    provider TEXT NOT NULL DEFAULT 'none' CHECK (provider IN ('none', 'gemini', 'openai', 'anthropic', 'xai', 'ollama', 'webhook')),
+    model TEXT,
+    base_url TEXT,
+    api_key_enc TEXT,
+    api_key_hint TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL,
+    updated_by TEXT REFERENCES members(id) ON DELETE SET NULL
+  );
+  `,
 ]
 
 /** Migrations (0-based index) that rebuild tables and must run with foreign keys switched off. */

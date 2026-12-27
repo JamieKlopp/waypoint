@@ -61,6 +61,8 @@ npm run dev
 | `WAYPOINT_BASE_PATH` | `/` | Serve under a sub-path. |
 | `WAYPOINT_PUBLIC_URL` | unset | Public address of this server, advertised in the OpenAPI spec and MCP discovery metadata. |
 | `WAYPOINT_AI_WEBHOOK_URL` / `WAYPOINT_AI_WEBHOOK_SECRET` | unset | AI Project Builder webhook. Off unless both are set. |
+| `WAYPOINT_AI_PROVIDER`, `WAYPOINT_AI_API_KEY`, `WAYPOINT_AI_MODEL`, `WAYPOINT_AI_BASE_URL` | unset | BYOAI provider for the AI Project Builder, used when no settings are saved in the UI. |
+| `WAYPOINT_ENCRYPTION_KEY` | unset | Secret used to encrypt saved AI provider API keys (falls back to `WAYPOINT_SESSION_SECRET`). |
 | `WAYPOINT_FEEDBACK_WEBHOOK_URL` / `WAYPOINT_FEEDBACK_WEBHOOK_SECRET` | unset | Called when feedback is submitted. Off unless both are set. |
 | `WAYPOINT_SYNC_WEBHOOK_URL` / `WAYPOINT_SYNC_WEBHOOK_SECRET` | unset | Called when a Miro sync is requested. Off unless both are set. |
 | `WAYPOINT_SYNC_BOARD_IDS` | unset | Comma-separated board ids that offer on-demand Miro sync. |
@@ -74,11 +76,11 @@ Set `WAYPOINT_APP_NAME` and `WAYPOINT_APP_TAGLINE` to rename an install. For log
 
 ## AI agent connectors
 
-Waypoint ships with a built-in [Model Context Protocol](docs/AI-CONNECTORS.md) server (`/mcp`, plus a stdio bridge), an OpenAPI 3.1 spec (`/api/openapi.json`), and scoped API tokens, so Grok Bot, Gemini, Meta Muse, Claude, ChatGPT, Cursor, and other agents can read and update boards. Create tokens from the account menu under **AI Connectors**. See [docs/AI-CONNECTORS.md](docs/AI-CONNECTORS.md).
+Waypoint ships with a built-in [Model Context Protocol](docs/AI-CONNECTORS.md) server (`/mcp`, plus a stdio bridge), an OpenAPI 3.1 spec (`/api/openapi.json`), and scoped API tokens, so Grok Bot, Gemini, Meta Muse, Claude, ChatGPT, Cursor, and other agents can read and update boards. Create tokens from the account menu under **AI Connectors**. See [docs/AI-CONNECTORS.md](docs/AI-CONNECTORS.md). The same dialog has a **BYOAI Provider** tab where admins connect the workspace's own AI provider for the in-app AI Project Builder.
 
 ## AI Project Builder
 
-The builder is off until `WAYPOINT_AI_WEBHOOK_URL` and `WAYPOINT_AI_WEBHOOK_SECRET` are set. When a user submits a prompt, Waypoint POSTs a JSON job to that URL with an `X-Waypoint-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">` header.
+The builder can run on your own AI account (BYOAI): a workspace admin picks Google Gemini, OpenAI, Anthropic, xAI, or a local Ollama / OpenAI-compatible server under **AI Connectors**, **BYOAI Provider**, and Waypoint calls that provider directly. Saved API keys are encrypted at rest. Alternatively, the builder can use a webhook runner, which is off until `WAYPOINT_AI_WEBHOOK_URL` and `WAYPOINT_AI_WEBHOOK_SECRET` are set. When a user submits a prompt, Waypoint POSTs a JSON job to that URL with an `X-Waypoint-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">` header.
 
 The runner, which can be a webhook automation or any service that calls a language model, then talks back to Waypoint from the same machine:
 

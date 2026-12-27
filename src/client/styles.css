@@ -4814,3 +4814,13 @@ html.native-app input, html.native-app textarea, html.native-app select { font-s
 .ai-hint { font-size: 12px; margin: 2px 0 4px; }
 .ai-snippet { margin: 6px 0 0; padding: 8px; border-radius: 8px; background: var(--card, var(--wp-surface)); border: 1px solid var(--line, var(--wp-border)); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
 @media (max-width: 640px) { .ai-token-form { grid-template-columns: 1fr; } .ai-token-table { display: block; overflow-x: auto; } }
+
+/* BYOAI provider settings (AI Connectors dialog) */
+.ai-tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--line, var(--wp-border)); }
+.ai-tab { border: 0; background: transparent; padding: 8px 12px; cursor: pointer; color: var(--ink-soft, var(--wp-text-muted)); border-bottom: 2px solid transparent; font: inherit; }
+.ai-tab.on { color: var(--ink, var(--wp-text)); border-bottom-color: var(--wp-signal-amber); font-weight: 600; }
+.byoai-form { display: grid; gap: 12px; }
+.byoai-form .field { display: grid; gap: 4px; }
+.byoai-clear { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.byoai-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.byoai-test { margin: 0; }

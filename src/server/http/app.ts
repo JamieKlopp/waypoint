@@ -210,6 +210,9 @@ export function createApp(ctx: Ctx) {
       if (rel === '/api/tokens' || rel.startsWith('/api/tokens/')) {
         throw forbidden('Sign in to Waypoint to manage API tokens. API tokens cannot be used for this.')
       }
+      if (rel === '/api/ai' || rel.startsWith('/api/ai/')) {
+        throw forbidden('Sign in to Waypoint to view or change AI provider settings. API tokens cannot be used for this.')
+      }
       if (
         rel === '/api/account/password' ||
         rel === '/api/session/identity' ||
