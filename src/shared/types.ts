@@ -502,9 +502,9 @@ export interface CustomFieldDef {
 }
 
 export type BoardDefaultView = 'board' | 'table' | 'timeline' | 'gantt' | 'calendar'
-export type BoardViewPreset = 'trello' | 'asana' | 'monday'
+export type BoardViewPreset = 'trello' | 'asana' | 'monday' | 'jira' | 'clickup' | 'smartsheet' | 'airtable'
 
-export type ImportSourceKind = 'trello' | 'asana' | 'monday'
+export type ImportSourceKind = 'trello' | 'asana' | 'monday' | 'jira' | 'clickup' | 'smartsheet' | 'airtable'
 export type ImportMode = 'file' | 'api_token'
 export type ImportJobStatus = 'staged' | 'previewed' | 'committing' | 'done' | 'failed' | 'rolled_back'
 

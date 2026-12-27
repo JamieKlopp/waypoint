@@ -46,6 +46,50 @@ const PRESETS: Record<BoardViewPreset, ViewPresetLabels> = {
     addCard: 'Add an item',
     defaultView: 'table',
   },
+  jira: {
+    preset: 'jira',
+    label: 'Jira-style (Statuses & Issues)',
+    listSingular: 'Status',
+    listPlural: 'Statuses',
+    cardSingular: 'Issue',
+    cardPlural: 'Issues',
+    addList: 'Add a status',
+    addCard: 'Add an issue',
+    defaultView: 'board',
+  },
+  clickup: {
+    preset: 'clickup',
+    label: 'ClickUp-style (Statuses & Tasks)',
+    listSingular: 'Status',
+    listPlural: 'Statuses',
+    cardSingular: 'Task',
+    cardPlural: 'Tasks',
+    addList: 'Add a status',
+    addCard: 'Add a task',
+    defaultView: 'board',
+  },
+  smartsheet: {
+    preset: 'smartsheet',
+    label: 'Smartsheet-style (Phases & Rows)',
+    listSingular: 'Phase',
+    listPlural: 'Phases',
+    cardSingular: 'Row',
+    cardPlural: 'Rows',
+    addList: 'Add a phase',
+    addCard: 'Add a row',
+    defaultView: 'gantt',
+  },
+  airtable: {
+    preset: 'airtable',
+    label: 'Airtable-style (Groups & Records)',
+    listSingular: 'Group',
+    listPlural: 'Groups',
+    cardSingular: 'Record',
+    cardPlural: 'Records',
+    addList: 'Add a group',
+    addCard: 'Add a record',
+    defaultView: 'table',
+  },
 }
 
 const DEFAULT_LABELS: ViewPresetLabels = {
@@ -61,7 +105,15 @@ const DEFAULT_LABELS: ViewPresetLabels = {
 }
 
 export const BOARD_DEFAULT_VIEWS: readonly BoardDefaultView[] = ['board', 'table', 'timeline', 'gantt', 'calendar']
-export const BOARD_VIEW_PRESETS: readonly BoardViewPreset[] = ['trello', 'asana', 'monday']
+export const BOARD_VIEW_PRESETS: readonly BoardViewPreset[] = [
+  'trello',
+  'asana',
+  'monday',
+  'jira',
+  'clickup',
+  'smartsheet',
+  'airtable',
+]
 
 export function isBoardDefaultView(value: unknown): value is BoardDefaultView {
   return typeof value === 'string' && (BOARD_DEFAULT_VIEWS as readonly string[]).includes(value)

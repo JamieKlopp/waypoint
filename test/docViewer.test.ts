@@ -1,9 +1,11 @@
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { api, asUser, json, makeApp } from './helpers'
 import { isOfficeDocument } from '../src/server/services/officePreview'
 
 const DOCX = new URL('./fixtures/sample.docx', import.meta.url)
+const HAS_SOFFICE = spawnSync('soffice', ['--version'], { stdio: 'ignore' }).status === 0
 
 async function setup() {
   const t = makeApp()
@@ -37,16 +39,18 @@ describe('document viewer upgrade', () => {
       const bytes = new Uint8Array(readFileSync(DOCX))
       const doc = await attach(t, cookie, cardId, 'Sample Proposal.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', bytes)
 
-      const preview = await t.app.request('/files/' + doc.id + '/preview.pdf', { headers: { cookie } })
-      expect(preview.status).toBe(200)
-      expect(preview.headers.get('content-type')).toBe('application/pdf')
-      expect(preview.headers.get('content-disposition')).toMatch(/^inline;/)
-      const pdf = Buffer.from(await preview.arrayBuffer())
-      expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+      if (HAS_SOFFICE) {
+        const preview = await t.app.request('/files/' + doc.id + '/preview.pdf', { headers: { cookie } })
+        expect(preview.status).toBe(200)
+        expect(preview.headers.get('content-type')).toBe('application/pdf')
+        expect(preview.headers.get('content-disposition')).toMatch(/^inline;/)
+        const pdf = Buffer.from(await preview.arrayBuffer())
+        expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
 
-      const again = await t.app.request('/files/' + doc.id + '/preview.pdf', { headers: { cookie } })
-      expect(again.status).toBe(200)
-      expect(Buffer.from(await again.arrayBuffer()).length).toBe(pdf.length)
+        const again = await t.app.request('/files/' + doc.id + '/preview.pdf', { headers: { cookie } })
+        expect(again.status).toBe(200)
+        expect(Buffer.from(await again.arrayBuffer()).length).toBe(pdf.length)
+      }
 
       const download = await t.app.request('/' + doc.url + '?download=1', { headers: { cookie } })
       expect(download.headers.get('content-disposition')).toMatch(/^attachment;/)

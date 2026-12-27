@@ -1641,7 +1641,7 @@ export function createApp(ctx: Ctx) {
       const isXlsx = filename.toLowerCase().endsWith('.xlsx') || (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b)
       const content: unknown = isXlsx ? bytes : new TextDecoder('utf-8').decode(bytes)
       const adapter = isImportSourceKind(sourceRaw) ? getAdapter(sourceRaw) : detectAdapter({ filename, mimeType: file.type, content })
-      if (!adapter) throw badRequest('Could not recognize this import file format. Choose Trello JSON, Asana CSV, or Monday CSV/XLSX.')
+      if (!adapter) throw badRequest('Could not recognize this import file format. Choose Trello JSON, Jira CSV, ClickUp CSV, Smartsheet CSV/XLSX, Asana CSV, Monday CSV/XLSX, or Airtable CSV.')
       return { bundle: adapter.normalize(content, { filename, mode: 'file' }), options }
     }
 
@@ -1671,7 +1671,7 @@ export function createApp(ctx: Ctx) {
     }
     if (content === undefined) throw badRequest('Provide import file content')
     const adapter = isImportSourceKind(sourceRaw) ? getAdapter(sourceRaw) : detectAdapter({ filename, content })
-    if (!adapter) throw badRequest('Could not recognize this import file format. Choose Trello JSON, Asana CSV, or Monday CSV/XLSX.')
+    if (!adapter) throw badRequest('Could not recognize this import file format. Choose Trello JSON, Jira CSV, ClickUp CSV, Smartsheet CSV/XLSX, Asana CSV, Monday CSV/XLSX, or Airtable CSV.')
     return { bundle: adapter.normalize(content, { filename, mode: 'file' }), options: body }
   }
 

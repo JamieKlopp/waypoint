@@ -493,6 +493,17 @@ export function commitBundleSync(
         counts.dependencies++
       }
 
+      // Related card links (e.g. Jira Relates)
+      for (const link of b.links ?? []) {
+        const fromId = cardMap.get(link.fromSourceId)
+        const toId = cardMap.get(link.toSourceId)
+        if (!fromId || !toId || fromId === toId) continue
+        ctx.db.run(
+          'INSERT OR IGNORE INTO card_links (id, from_card_id, to_card_id, created_by, created_at) VALUES (?, ?, ?, ?, ?)',
+          [newId('lk'), fromId, toId, actor.member.id, startedAt],
+        )
+      }
+
       ctx.db.run('UPDATE boards SET next_card_number = ? WHERE id = ?', [nextNumber, id])
 
       for (const cl of b.checklists) {

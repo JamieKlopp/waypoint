@@ -69,6 +69,11 @@ export interface ImportBundleComment {
   date: string | null
 }
 
+export interface ImportBundleCardLink {
+  fromSourceId: string
+  toSourceId: string
+}
+
 export interface ImportBundleDependency {
   predecessorSourceId: string
   successorSourceId: string
@@ -122,6 +127,7 @@ export interface ImportBundleBoard {
   labels: ImportBundleLabel[]
   customFields: ImportBundleCustomFieldDef[]
   dependencies: ImportBundleDependency[]
+  links?: ImportBundleCardLink[]
   checklists: ImportBundleChecklist[]
   comments: ImportBundleComment[]
   actions?: Array<Record<string, unknown>>

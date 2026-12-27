@@ -15,9 +15,24 @@ import { boardPath, go } from './route'
 import { useStore } from './store'
 import { messageOf } from './ui'
 
-type HubMode = 'trello_json' | 'trello_api' | 'asana_csv' | 'monday_file'
+type HubMode =
+  | 'auto_file'
+  | 'trello_json'
+  | 'trello_api'
+  | 'jira_csv'
+  | 'clickup_csv'
+  | 'smartsheet_file'
+  | 'asana_csv'
+  | 'monday_file'
+  | 'airtable_csv'
 
 const SOURCE_TABS: Array<{ id: HubMode; label: string; accept?: string; hint: string }> = [
+  {
+    id: 'auto_file',
+    label: 'Auto-detect',
+    accept: '.json,.csv,.xlsx,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    hint: 'Drop any Trello JSON, Jira CSV, ClickUp CSV, Smartsheet CSV/XLSX, Asana CSV, Monday.com CSV/XLSX, or Airtable CSV export — Woodstack detects the source automatically.',
+  },
   {
     id: 'trello_json',
     label: 'Trello JSON',
@@ -28,6 +43,24 @@ const SOURCE_TABS: Array<{ id: HubMode; label: string; accept?: string; hint: st
     id: 'trello_api',
     label: 'Trello API (Multi-board)',
     hint: 'Connect temporarily with your Trello API key and token to select multiple boards and download uploaded attachments. Credentials are never stored or logged.',
+  },
+  {
+    id: 'jira_csv',
+    label: 'Jira CSV',
+    accept: '.csv,text/csv',
+    hint: 'Upload a Jira CSV export: statuses, issues, epics/parents, Blocks dependencies, Relates links, repeated labels & comments, priority, and custom fields.',
+  },
+  {
+    id: 'clickup_csv',
+    label: 'ClickUp CSV',
+    accept: '.csv,text/csv',
+    hint: 'Upload a ClickUp List/Table CSV export: statuses, tasks, subtasks, assignees, dates, tags, checklists, dependencies, and custom fields.',
+  },
+  {
+    id: 'smartsheet_file',
+    label: 'Smartsheet CSV / XLSX',
+    accept: '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    hint: 'Upload a Smartsheet Excel (.xlsx) or CSV export: rows, Gantt dates, FS/SS/FF/SF predecessors with lag, % complete, milestones, assignees, and custom columns.',
   },
   {
     id: 'asana_csv',
@@ -41,11 +74,22 @@ const SOURCE_TABS: Array<{ id: HubMode; label: string; accept?: string; hint: st
     accept: '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     hint: 'Upload a Monday.com CSV or Excel (.xlsx) export: groups, items, subitems, people, dates/timeline, status, dependencies, updates, and custom columns.',
   },
+  {
+    id: 'airtable_csv',
+    label: 'Airtable CSV',
+    accept: '.csv,text/csv',
+    hint: 'Upload an Airtable table CSV export (project/content tracker preset): status groups, records, owners, dates, tags, notes, and typed custom columns in Table view.',
+  },
 ]
 
-function sourceKindFor(mode: HubMode): ImportSourceKind {
+function sourceKindFor(mode: HubMode): ImportSourceKind | '' {
+  if (mode === 'auto_file') return ''
   if (mode === 'asana_csv') return 'asana'
   if (mode === 'monday_file') return 'monday'
+  if (mode === 'jira_csv') return 'jira'
+  if (mode === 'clickup_csv') return 'clickup'
+  if (mode === 'smartsheet_file') return 'smartsheet'
+  if (mode === 'airtable_csv') return 'airtable'
   return 'trello'
 }
 
@@ -117,7 +161,8 @@ export function ImportPage() {
     setBusy(true)
     try {
       const form = new FormData()
-      form.append('source', sourceKindFor(tab))
+      const src = sourceKindFor(tab)
+      if (src) form.append('source', src)
       form.append('file', file)
       const next = await api<ImportV2Preview>('api/import/v2/preview', { method: 'POST', body: form })
       applyPreview(next)
@@ -200,7 +245,8 @@ export function ImportPage() {
       } else {
         if (!selectedFile) return
         const form = new FormData()
-        form.append('source', sourceKindFor(tab))
+        const src = sourceKindFor(tab) || preview.sourceKind
+        if (src) form.append('source', src)
         form.append('file', selectedFile)
         form.append('options', JSON.stringify(opts))
         created = await api<ImportV2Result>('api/import/v2/commit', { method: 'POST', body: form })
@@ -234,10 +280,10 @@ export function ImportPage() {
     <div className="import-page">
       <h1 className="board-title">Import Hub</h1>
       <p className="muted">
-        Migrate boards, tasks, dependencies, checklists, comments, and custom fields from Trello, Asana, or Monday.com.
+        Migrate boards, tasks, dependencies, checklists, comments, and custom fields from Trello, Jira, ClickUp, Smartsheet, Asana, Monday.com, or Airtable.
       </p>
 
-      <div className="view-switch" role="tablist" aria-label="Import source" style={{ marginBottom: 14 }}>
+      <div className="view-switch" role="tablist" aria-label="Import source" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
         {SOURCE_TABS.map((item) => (
           <button
             key={item.id}
