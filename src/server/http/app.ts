@@ -99,6 +99,15 @@ import {
   updateBoardRule,
 } from '../services/rules'
 import { createSavedView, deleteSavedView, listSavedViews } from '../services/savedViews'
+import {
+  buildOidcRedirectUri,
+  completeOidcCallback,
+  getAdminOidcConfig,
+  getPublicSsoProviders,
+  startOidcAuthorization,
+  updateAdminOidcConfig,
+  type FetchLike,
+} from '../services/oidcSso'
 import { getMyWork } from '../services/myWork'
 import { rollup } from '../services/rollup'
 import { importBoardExport, parseBoardExport, previewBoardExport } from '../services/importBoard'
@@ -211,7 +220,8 @@ function sessionPayload(ctx: Ctx, memberId: string | null) {
   }
 }
 
-export function createApp(ctx: Ctx) {
+export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
+  const oidcFetch = opts.oidcFetch ?? fetch
   const app = new Hono<AppEnv>()
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.code, message: err.message }, err.status as 400)
@@ -224,7 +234,12 @@ export function createApp(ctx: Ctx) {
 
   app.use('*', async (c, next) => {
     const rel = relativePath(c.req.path, ctx.config.basePath)
-    const publicApi = rel === '/api/jira/webhook' || rel.startsWith('/api/invites/')
+    const publicApi =
+      rel === '/api/jira/webhook' ||
+      rel.startsWith('/api/invites/') ||
+      rel === '/api/auth/sso/providers' ||
+      rel === '/api/auth/oidc/start' ||
+      rel === '/api/auth/oidc/callback'
     if (ctx.config.authMode === 'header' && isProtectedPath(c.req.path, ctx.config.basePath) && !publicApi) {
       const state = resolveAuth(ctx, c)
       c.set('auth', state)
@@ -242,6 +257,9 @@ export function createApp(ctx: Ctx) {
       }
       if (rel === '/api/ai' || rel.startsWith('/api/ai/')) {
         throw forbidden('Sign in to Woodstack to view or change AI provider settings. API tokens cannot be used for this.')
+      }
+      if (rel === '/api/admin/sso' || rel.startsWith('/api/admin/sso/')) {
+        throw forbidden('Sign in to Woodstack to view or change SSO settings. API tokens cannot be used for this.')
       }
       if (
         rel === '/api/account/password' ||
@@ -317,6 +335,33 @@ export function createApp(ctx: Ctx) {
   app.post('/login', login)
   // Alias used by the native apps.
   app.post('/api/auth/login', login)
+
+  // Enterprise OIDC SSO (gated behind WOODSTACK_SSO_ENABLED=true).
+  app.get('/api/auth/sso/providers', (c) => c.json(getPublicSsoProviders(ctx), 200, { 'cache-control': 'no-cache' }))
+
+  app.get('/api/auth/oidc/start', async (c) => {
+    const reqUrl = new URL(c.req.url)
+    const redirectUri = buildOidcRedirectUri(ctx, reqUrl.origin)
+    const { authorizationUrl } = await startOidcAuthorization(ctx, redirectUri, oidcFetch)
+    return c.redirect(authorizationUrl, 302)
+  })
+
+  app.get('/api/auth/oidc/callback', async (c) => {
+    const { member } = await completeOidcCallback(
+      ctx,
+      {
+        code: c.req.query('code') ?? null,
+        state: c.req.query('state') ?? null,
+        error: c.req.query('error') ?? null,
+        errorDescription: c.req.query('error_description') ?? null,
+      },
+      oidcFetch,
+    )
+    const ip = clientIp(c, ctx.config) || 'unknown'
+    const token = openSession(ctx, { memberId: member.id, ip, userAgent: c.req.header('user-agent') ?? null })
+    writeSessionCookie(c, ctx, token)
+    return c.redirect(ctx.config.basePath, 302)
+  })
 
   app.post('/logout', (c) => {
     const auth = c.get('auth')
@@ -580,6 +625,29 @@ export function createApp(ctx: Ctx) {
   app.delete('/api/admin/branding/logo', (c) => {
     const actor = brandingAdmin(c)
     return c.json(deleteInstanceLogo(ctx, actor))
+  })
+
+  app.get('/api/admin/sso', (c) => {
+    adminActor(c)
+    return c.json(getAdminOidcConfig(ctx))
+  })
+
+  app.patch('/api/admin/sso', async (c) => {
+    const actor = adminActor(c)
+    const body = await readJson(c)
+    return c.json(
+      updateAdminOidcConfig(ctx, actor, {
+        enabled: boolField(body, 'enabled'),
+        preset: strField(body, 'preset', 40),
+        displayName: strField(body, 'displayName', 80),
+        issuer: strField(body, 'issuer', 500),
+        clientId: strField(body, 'clientId', 256),
+        clientSecret: nullableStr(body, 'clientSecret', 2048),
+        scopes: strField(body, 'scopes', 300),
+        allowedDomains: stringList(body, 'allowedDomains'),
+        jitProvisioning: boolField(body, 'jitProvisioning'),
+      }),
+    )
   })
 
   app.get('/api/admin/users', (c) => {

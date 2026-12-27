@@ -37,6 +37,8 @@ export interface Config {
   publicUrl: string | null
   /** Per-tenant encryption key (WOODSTACK_ENCRYPTION_KEY / WAYPOINT_ENCRYPTION_KEY) for saved secrets at rest. */
   encryptionKey: string | null
+  /** Commercial Enterprise feature gate for OIDC SSO (WOODSTACK_SSO_ENABLED / WAYPOINT_SSO_ENABLED). */
+  ssoEnabled: boolean
   jira: {
     baseUrl: string | null
     email: string | null
@@ -143,6 +145,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     version: envGet(env, 'VERSION') ?? '0.1.0',
     publicUrl: envGet(env, 'PUBLIC_URL')?.trim().replace(/\/+$/, '') || null,
     encryptionKey: envGet(env, 'ENCRYPTION_KEY')?.trim() || null,
+    ssoEnabled: bool(envGet(env, 'SSO_ENABLED'), false),
     jira: jiraConfig(env),
     ...overrides,
   }

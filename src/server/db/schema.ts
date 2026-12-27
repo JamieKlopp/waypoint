@@ -600,6 +600,21 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX saved_views_board ON saved_views(board_id, created_at DESC);
   `,
+  `
+  -- Migration 20: Enterprise OIDC SSO identity links ((workspace_id, provider_issuer, subject) -> member_id).
+  CREATE TABLE sso_identities (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    provider_issuer TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_login_at TEXT NOT NULL,
+    UNIQUE(workspace_id, provider_issuer, subject)
+  );
+  CREATE INDEX sso_identities_member ON sso_identities(member_id);
+  `,
 ]
 
 /** Migrations (0-based index) that rebuild tables and must run with foreign keys switched off. */

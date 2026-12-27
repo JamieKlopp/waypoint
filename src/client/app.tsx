@@ -146,12 +146,33 @@ function Rebind() {
   return <Splash label="Signing you in" />
 }
 
+interface SsoProvider {
+  id: 'oidc'
+  displayName: string
+  preset: 'okta' | 'entra' | 'google' | 'custom'
+}
+
 function Login({ onSwitchServer }: { onSwitchServer: () => void }) {
   const [user, setUser] = useState(rememberedUser)
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [ssoProviders, setSsoProviders] = useState<SsoProvider[]>([])
   const loadSession = useStore((s) => s.loadSession)
+
+  useEffect(() => {
+    let active = true
+    api<{ enabled: boolean; providers: SsoProvider[] }>('api/auth/sso/providers')
+      .then((res) => {
+        if (active && res?.enabled && Array.isArray(res.providers)) setSsoProviders(res.providers)
+      })
+      .catch(() => {
+        /* SSO endpoint unavailable or disabled; stay silent */
+      })
+    return () => {
+      active = false
+    }
+  }, [])
   async function submit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
@@ -194,6 +215,18 @@ function Login({ onSwitchServer }: { onSwitchServer: () => void }) {
         <button className="primary" type="submit" disabled={busy || !password}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        {ssoProviders.length > 0 && (
+          <>
+            <div className="gate-divider" role="separator">
+              <span>or</span>
+            </div>
+            {ssoProviders.map((provider) => (
+              <a key={provider.id} className="sso-button" href={href('api/auth/oidc/start')}>
+                Sign in with {provider.displayName}
+              </a>
+            ))}
+          </>
+        )}
         <ServerSwitchLink onSwitch={onSwitchServer} />
       </form>
     </div>

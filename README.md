@@ -79,7 +79,8 @@ Every `WOODSTACK_*` variable also accepts its legacy `WAYPOINT_*` equivalent for
 | `WOODSTACK_PUBLIC_URL` | unset | Public address of this server, advertised in the OpenAPI spec and MCP discovery metadata. |
 | `WOODSTACK_AI_WEBHOOK_URL` / `WOODSTACK_AI_WEBHOOK_SECRET` | unset | AI Project Builder webhook. Off unless both are set. |
 | `WOODSTACK_AI_PROVIDER`, `WOODSTACK_AI_API_KEY`, `WOODSTACK_AI_MODEL`, `WOODSTACK_AI_BASE_URL` | unset | BYOAI provider for the AI Project Builder, used when no settings are saved in the UI. |
-| `WOODSTACK_ENCRYPTION_KEY` | unset | Per-instance secret used to encrypt saved AI provider API keys at rest (AES-256-GCM; falls back to `WOODSTACK_SESSION_SECRET`). |
+| `WOODSTACK_ENCRYPTION_KEY` | unset | Per-instance secret used to encrypt saved AI provider API keys and OIDC SSO client secrets at rest (AES-256-GCM; falls back to `WOODSTACK_SESSION_SECRET`). |
+| `WOODSTACK_SSO_ENABLED` | `false` | Commercial Enterprise feature gate for native OIDC SSO (Okta, Microsoft Entra ID, Google Workspace). See [docs/SSO-ARCHITECTURE.md](docs/SSO-ARCHITECTURE.md). |
 | `WOODSTACK_FEEDBACK_WEBHOOK_URL` / `WOODSTACK_FEEDBACK_WEBHOOK_SECRET` | unset | Called when feedback is submitted. Off unless both are set. |
 | `WOODSTACK_SYNC_WEBHOOK_URL` / `WOODSTACK_SYNC_WEBHOOK_SECRET` | unset | Called when a Miro sync is requested. Off unless both are set. |
 | `WOODSTACK_SYNC_BOARD_IDS` | unset | Comma-separated board ids that offer on-demand Miro sync. |
@@ -128,7 +129,7 @@ These internal endpoints accept only direct loopback requests.
 
 ## Roadmap
 
-- Enterprise identity: Multi-factor authentication (MFA) and native SAML 2.0 / OIDC SSO (not yet shipped; header auth behind a trusted reverse proxy is available today)
+- Enterprise identity: Native OIDC SSO foundation is available behind the commercial Enterprise gate (`WOODSTACK_SSO_ENABLED=true`, see [docs/SSO-ARCHITECTURE.md](docs/SSO-ARCHITECTURE.md)); SAML 2.0 and multi-factor authentication (MFA) are on the Enterprise roadmap
 - Tamper-evident immutable audit logging and self-serve email invites / password reset
 
 ## Mobile apps
