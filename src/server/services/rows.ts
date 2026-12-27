@@ -242,3 +242,19 @@ export interface SavedViewRow {
   created_by: string | null
   created_at: string
 }
+
+export interface BoardIntakeFormRow {
+  id: string
+  board_id: string
+  slug: string
+  enabled: number
+  target_list_id: string | null
+  title: string
+  description: string
+  allow_due_date: number
+  field_ids_json: string
+  submit_count: number
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}

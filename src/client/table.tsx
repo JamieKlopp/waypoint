@@ -1,4 +1,6 @@
+import { Fragment, useState } from 'react'
 import type { BoardSnapshot, CardSummary, CustomFieldDef, CustomFieldValue, Member } from '../shared/types'
+import { buildTableGroups, computeCompletePct, summarizeCustomColumn, type TableGroupByKey } from '../shared/tableGrouping'
 import { viewPresetLabels } from '../shared/viewPresets'
 import { dueOf, formatWhen } from './format'
 import { memberById } from './ui'
@@ -17,37 +19,6 @@ function renderCustomCell(field: CustomFieldDef, value: CustomFieldValue | undef
   return String(value)
 }
 
-function summarizeCustomColumn(field: CustomFieldDef, cards: CardSummary[]): string {
-  if (cards.length === 0) return ''
-  if (field.fieldType === 'number') {
-    const nums: number[] = []
-    for (const c of cards) {
-      const v = c.customValues?.[field.id]
-      if (typeof v === 'number' && Number.isFinite(v)) nums.push(v)
-      else if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) nums.push(Number(v))
-    }
-    if (nums.length === 0) return '—'
-    const sum = nums.reduce((a, b) => a + b, 0)
-    const avg = sum / nums.length
-    const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
-    return `SUM ${fmt(sum)} · AVG ${fmt(avg)}`
-  }
-  if (field.fieldType === 'checkbox') {
-    let checked = 0
-    for (const c of cards) {
-      if (c.customValues?.[field.id] === true) checked++
-    }
-    const pct = Math.round((checked / cards.length) * 100)
-    return `COUNT ${checked}/${cards.length} (${pct}%)`
-  }
-  let filled = 0
-  for (const c of cards) {
-    const v = c.customValues?.[field.id]
-    if (v !== undefined && v !== null && v !== '' && (!Array.isArray(v) || v.length > 0)) filled++
-  }
-  return `COUNT ${filled}`
-}
-
 export function TableView({
   snapshot,
   members,
@@ -59,22 +30,88 @@ export function TableView({
   onOpen: (cardId: string) => void
   filterCard?: (card: CardSummary) => boolean
 }) {
+  const [groupBy, setGroupBy] = useState<TableGroupByKey>('none')
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
+
   const lists = new Map(snapshot.lists.map((list) => [list.id, list.title]))
   const labels = new Map(snapshot.labels.map((label) => [label.id, label.name || label.color]))
   const cards = snapshot.cards.filter((card) => !card.archivedAt && (!filterCard || filterCard(card)))
   const customFields = snapshot.customFields ?? []
+  const selectFields = customFields.filter((cf) => cf.fieldType === 'select' || cf.fieldType === 'multi_select')
   const preset = viewPresetLabels(snapshot.board.viewPreset)
 
-  const completePct =
-    cards.length > 0
-      ? Math.round(
-          cards.reduce((sum, c) => sum + (c.dueComplete ? 100 : Math.max(0, Math.min(100, c.percentComplete ?? 0))), 0) /
-            cards.length,
-        )
-      : 0
+  const completePct = computeCompletePct(cards)
+  const groups = buildTableGroups(
+    cards,
+    {
+      lists: snapshot.lists,
+      labels: snapshot.labels,
+      members,
+      customFields,
+    },
+    groupBy,
+  )
+  const isGrouped = groupBy !== 'none'
+  const totalCols = 6 + customFields.length
+
+  const toggleGroup = (key: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  const renderCardRow = (card: CardSummary, rowKey: string) => (
+    <tr key={rowKey}>
+      <td>
+        <button type="button" className="linkish" onClick={() => onOpen(card.id)}>
+          {card.title}
+        </button>
+      </td>
+      <td>{lists.get(card.listId) || ''}</td>
+      <td>{card.memberIds.map((id) => memberById(members, id)?.displayName).filter(Boolean).join(', ')}</td>
+      <td>{card.labelIds.map((id) => labels.get(id)).filter(Boolean).join(', ')}</td>
+      <td>{card.startAt ? formatWhen(card.startAt, false) : ''}</td>
+      <td>{card.dueAt ? formatWhen(card.dueAt, false) + (dueOf(card.dueAt, card.dueComplete) === 'complete' ? ' · done' : '') : ''}</td>
+      {customFields.map((cf) => (
+        <td key={cf.id}>{renderCustomCell(cf, card.customValues?.[cf.id])}</td>
+      ))}
+    </tr>
+  )
 
   return (
     <div className="table-wrap">
+      <div className="table-toolbar" role="toolbar" aria-label="Table grouping controls">
+        <label className="table-group-control">
+          <span>Group by</span>
+          <select
+            aria-label="Group table rows by"
+            value={groupBy}
+            onChange={(e) => {
+              setGroupBy(e.target.value as TableGroupByKey)
+              setCollapsed(new Set())
+            }}
+          >
+            <option value="none">None</option>
+            <option value="list">{preset.listSingular}</option>
+            <option value="label">Label</option>
+            <option value="assignee">Assignee</option>
+            {selectFields.map((cf) => (
+              <option key={cf.id} value={`field:${cf.id}`}>
+                {cf.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {isGrouped && groups.length > 0 && (
+          <span className="table-group-meta">
+            {groups.length} {groups.length === 1 ? 'group' : 'groups'}
+          </span>
+        )}
+      </div>
+
       <table className="board-table">
         <thead>
           <tr>
@@ -90,23 +127,52 @@ export function TableView({
           </tr>
         </thead>
         <tbody>
-          {cards.map((card) => (
-            <tr key={card.id}>
-              <td>
-                <button type="button" className="linkish" onClick={() => onOpen(card.id)}>
-                  {card.title}
-                </button>
-              </td>
-              <td>{lists.get(card.listId) || ''}</td>
-              <td>{card.memberIds.map((id) => memberById(members, id)?.displayName).filter(Boolean).join(', ')}</td>
-              <td>{card.labelIds.map((id) => labels.get(id)).filter(Boolean).join(', ')}</td>
-              <td>{card.startAt ? formatWhen(card.startAt, false) : ''}</td>
-              <td>{card.dueAt ? formatWhen(card.dueAt, false) + (dueOf(card.dueAt, card.dueComplete) === 'complete' ? ' · done' : '') : ''}</td>
-              {customFields.map((cf) => (
-                <td key={cf.id}>{renderCustomCell(cf, card.customValues?.[cf.id])}</td>
-              ))}
-            </tr>
-          ))}
+          {!isGrouped
+            ? cards.map((card) => renderCardRow(card, card.id))
+            : groups.map((group) => {
+                const isCollapsed = collapsed.has(group.key)
+                return (
+                  <Fragment key={group.key}>
+                    <tr className="table-group-header">
+                      <td colSpan={totalCols}>
+                        <button
+                          type="button"
+                          className="table-group-toggle"
+                          aria-expanded={!isCollapsed}
+                          onClick={() => toggleGroup(group.key)}
+                        >
+                          <span className="table-group-chevron">{isCollapsed ? '▸' : '▾'}</span>
+                          {group.color && (
+                            <span
+                              className="table-group-pill"
+                              style={{ backgroundColor: group.color }}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="table-group-name">{group.label}</span>
+                          <span className="table-group-count">{group.cards.length}</span>
+                        </button>
+                      </td>
+                    </tr>
+                    {!isCollapsed && (
+                      <>
+                        {group.cards.map((card) => renderCardRow(card, `${group.key}:${card.id}`))}
+                        <tr className="table-group-rollup">
+                          <td>COUNT {group.cards.length}</td>
+                          <td />
+                          <td />
+                          <td />
+                          <td />
+                          <td>{group.completePct}% COMPLETE</td>
+                          {customFields.map((cf) => (
+                            <td key={cf.id}>{summarizeCustomColumn(cf, group.cards)}</td>
+                          ))}
+                        </tr>
+                      </>
+                    )}
+                  </Fragment>
+                )
+              })}
         </tbody>
         {cards.length > 0 && (
           <tfoot className="table-rollup-foot">

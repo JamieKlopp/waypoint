@@ -19,6 +19,7 @@ import { MyWorkPage } from './myWork'
 import { JiraPage } from './jira'
 import { AdminPage } from './admin'
 import { ChangePasswordDialog, InviteAcceptPage, PeopleInvitesDialog } from './invites'
+import { PublicIntakeFormPage } from './intakeForm'
 import { useStore } from './store'
 import { Avatar, Menu, MenuItem, messageOf } from './ui'
 import { WaypointLogotype } from './logotype'
@@ -39,7 +40,7 @@ export function App() {
   const serverUrl = useServerUrl()
   const [switchingServer, setSwitchingServer] = useState(false)
   useEffect(() => {
-    if (route.name === 'invite') return
+    if (route.name === 'invite' || route.name === 'intake') return
     if (isNativeApp() && !serverUrl) return
     void loadSession()
     const onLost = () => void loadSession()
@@ -59,6 +60,7 @@ export function App() {
     )
   }
   if (route.name === 'invite') return <InviteAcceptPage token={route.token} />
+  if (route.name === 'intake') return <PublicIntakeFormPage slug={route.slug} />
   if (route.name === 'attachment' && status === 'ready') return <AttachmentPage attachmentId={route.attachmentId} />
   if (status === 'loading') return <Splash label={"Opening " + appName()} />
   if (status === 'error') {

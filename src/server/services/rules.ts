@@ -273,41 +273,64 @@ export function parsePromptToRuleDeterministic(prompt: string): DraftBoardRule {
     condition.labelName = labelCondMatch[1].trim()
   }
 
-  // 2. Action
+  // 2. Action — explicit action phrases checked in strict precedence so "add the label" never falls through to mark complete
   let actionType: RuleActionType = 'set_due_complete'
   const action: RuleActionConfig = {}
 
+  const cleanCaptured = (s: string | undefined): string =>
+    (s ?? '')
+      .trim()
+      .replace(/^["']+|["']+$/g, '')
+      .replace(/[.!?]+$/, '')
+      .trim()
+
   const webhookMatch = actionPart.match(/(https?:\/\/[^\s"']+)/i)
+  const addLabelMatch = actionPart.match(
+    /(?:\b(?:add|apply|attach)\s+(?:the\s+|a\s+)?label(?:\s+(?:called|named))?|\b(?:tag|label)(?:\s+(?:it|the\s+card|the\s+task|card|task))?(?:\s+(?:with|as))?)\s+["']?([A-Za-z0-9 _-]+?)["']?(?:\s+label)?(?:[.!?]|\s*$)/i,
+  )
+  const assignMatch = actionPart.match(
+    /\bassign(?:\s+(?:it|the\s+card|the\s+task|card|task))?(?:\s+to)?\s+@?["']?([A-Za-z0-9 ._@-]+?)["']?(?:[.!?]|\s*$)/i,
+  )
+  const moveMatch = actionPart.match(
+    /\bmove(?:\s+(?:it|the\s+card|the\s+task|card|task))?\s+to\s+(?:(?:the\s+)?(?:list|column)\s+)?["']?([A-Za-z0-9 _-]+?)["']?(?:\s+(?:list|column))?(?:[.!?]|\s*$)/i,
+  )
+  const setFieldExplicitMatch = actionPart.match(
+    /\bset\s+(?:the\s+)?(?:custom\s+)?field\s+["']?([^"']+?)["']?\s+(?:to|=)\s+["']?([^"'.!?]+?)["']?(?:[.!?]|\s*$)/i,
+  )
+  const setFieldShortMatch = actionPart.match(
+    /\bset\s+(?:the\s+)?["']?([A-Za-z][A-Za-z0-9 _-]{0,40}?)["']?\s+(?:to|=)\s+["']?([^"'.!?]+?)["']?(?:[.!?]|\s*$)/i,
+  )
+
   if (webhookMatch && /\b(webhook|notify|post|ping)\b/i.test(actionPart)) {
     actionType = 'notify_webhook'
     action.webhookUrl = webhookMatch[1]
-  } else if (/\b(mark\s+(due\s+)?incomplete|unmark\s+complete)\b/i.test(actionPart)) {
-    actionType = 'set_due_complete'
-    action.dueComplete = false
-  } else if (/\b(mark\s+(due\s+)?complete|complete\s+due|mark\s+done|check\s+due)\b/i.test(actionPart)) {
-    actionType = 'set_due_complete'
-    action.dueComplete = true
-  } else if (/\b(add\s+label|apply\s+label|tag\s+with|label\s+it)\b/i.test(actionPart)) {
+  } else if (addLabelMatch) {
     actionType = 'add_label'
-    const m = actionPart.match(/(?:add\s+label|apply\s+label|tag\s+with|label\s+it)\s+["']?([A-Za-z0-9 _-]+?)["']?(?:\.|\s*$)/i)
-    action.labelName = m?.[1]?.trim() || 'Automated'
-  } else if (/\b(assign(\s+it)?(\s+to)?)\b/i.test(actionPart)) {
+    action.labelName = cleanCaptured(addLabelMatch[1]) || 'Automated'
+  } else if (assignMatch) {
     actionType = 'assign_member'
-    const m = actionPart.match(/assign(?:\s+it)?(?:\s+to)?\s+@?["']?([A-Za-z0-9 ._@-]+?)["']?(?:\.|\s*$)/i)
-    action.memberName = m?.[1]?.trim() || ''
-  } else if (/\bset\s+(?:custom\s+)?field\b/i.test(actionPart)) {
+    action.memberName = cleanCaptured(assignMatch[1])
+  } else if (moveMatch) {
+    actionType = 'move_to_list'
+    action.listName = cleanCaptured(moveMatch[1]) || 'Done'
+  } else if (
+    setFieldExplicitMatch ||
+    (setFieldShortMatch && !/^(due|due\s+complete|complete|done|incomplete)$/i.test(cleanCaptured(setFieldShortMatch[1])))
+  ) {
+    const m = setFieldExplicitMatch ?? setFieldShortMatch!
     actionType = 'set_custom_field'
-    const m = actionPart.match(/set\s+(?:custom\s+)?field\s+["']?([^"']+?)["']?\s+to\s+["']?([^"'.]+?)["']?(?:\.|\s*$)/i)
-    action.fieldName = m?.[1]?.trim() || 'Status'
-    const rawVal = m?.[2]?.trim() ?? ''
+    action.fieldName = cleanCaptured(m[1]) || 'Status'
+    const rawVal = cleanCaptured(m[2])
     if (rawVal.toLowerCase() === 'true') action.fieldValue = true
     else if (rawVal.toLowerCase() === 'false') action.fieldValue = false
     else if (rawVal !== '' && !Number.isNaN(Number(rawVal))) action.fieldValue = Number(rawVal)
     else action.fieldValue = rawVal
-  } else if (/\b(move(\s+it)?\s+to)\b/i.test(actionPart)) {
-    actionType = 'move_to_list'
-    const m = actionPart.match(/move(?:\s+it)?\s+to\s+["']?([A-Za-z0-9 _-]+?)["']?(?:\.|\s*$)/i)
-    action.listName = m?.[1]?.trim() || 'Done'
+  } else if (/\b(mark\s+(?:(?:it|the\s+card|the\s+task|card|task|due)\s+)?(?:as\s+)?incomplete|unmark\s+complete|reopen)\b/i.test(actionPart)) {
+    actionType = 'set_due_complete'
+    action.dueComplete = false
+  } else if (/\b(mark\s+(?:(?:it|the\s+card|the\s+task|card|task|due)\s+)?(?:as\s+)?(?:complete|completed|done|finished)|complete\s+(?:due|card|task)|check\s+due)\b/i.test(actionPart)) {
+    actionType = 'set_due_complete'
+    action.dueComplete = true
   } else {
     actionType = 'set_due_complete'
     action.dueComplete = true
@@ -327,6 +350,13 @@ const RULE_GEN_SYSTEM_PROMPT = [
   '  "actionType": "move_to_list" | "add_label" | "assign_member" | "set_due_complete" | "set_custom_field" | "notify_webhook",',
   '  "action": { "listName"?: string, "labelName"?: string, "memberName"?: string, "dueComplete"?: boolean, "fieldName"?: string, "fieldValue"?: string | number | boolean, "webhookUrl"?: string }',
   '}',
+  'Action mapping rules (strict):',
+  '- "add label X" / "add the label X" / "tag X" -> actionType: "add_label", action: { "labelName": "X" } (NEVER set_due_complete).',
+  '- "assign to X" / "assign X" -> actionType: "assign_member", action: { "memberName": "X" }.',
+  '- "move to X" / "move card to X" -> actionType: "move_to_list", action: { "listName": "X" }.',
+  '- "set <field> to <value>" -> actionType: "set_custom_field", action: { "fieldName": "<field>", "fieldValue": <value> }.',
+  '- "mark complete" / "mark done" -> actionType: "set_due_complete", action: { "dueComplete": true }.',
+  '- "mark incomplete" -> actionType: "set_due_complete", action: { "dueComplete": false }.',
 ].join('\n')
 
 export async function generateRuleFromPrompt(

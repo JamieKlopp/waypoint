@@ -21,6 +21,7 @@ import { MiroEmbedSection } from './embedAdmin'
 import { ScheduleView } from './schedule'
 import { TableView } from './table'
 import { RulesDrawer } from './rulesDrawer'
+import { IntakeFormModal } from './intakeForm'
 import { boardPath, go } from './route'
 import { viewPresetLabels } from '../shared/viewPresets'
 import { memberName, useStore } from './store'
@@ -151,6 +152,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
   const [help, setHelp] = useState(false)
   const [settings, setSettings] = useState(false)
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [intakeOpen, setIntakeOpen] = useState(false)
   const [savedViews, setSavedViews] = useState<SavedView[]>([])
   const [savingView, setSavingView] = useState(false)
   const [newViewName, setNewViewName] = useState('')
@@ -536,6 +538,11 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
             <button type="button" className="ghost" onClick={() => setRulesOpen(true)}>
               Rules
             </button>
+            {board.canAdmin && !board.archivedAt && (
+              <button type="button" className="ghost" onClick={() => setIntakeOpen(true)}>
+                Intake Form
+              </button>
+            )}
             <button type="button" className="ghost" onClick={() => go(boardPath(board.id, '/archive'))}>
               Archive
             </button>
@@ -759,6 +766,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
       {help && <Help onClose={() => setHelp(false)} />}
       {settings && <BoardSettings board={board} onClose={() => setSettings(false)} />}
       {rulesOpen && <RulesDrawer boardId={boardId} canEdit={board.canEdit && !board.archivedAt} onClose={() => setRulesOpen(false)} />}
+      {intakeOpen && snapshot && <IntakeFormModal boardId={boardId} lists={snapshot.lists} customFields={snapshot.customFields ?? []} onClose={() => setIntakeOpen(false)} />}
     </div>
   )
 

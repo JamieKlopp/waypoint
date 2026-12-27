@@ -1,3 +1,4 @@
+import { getBoardIntakeForm, getPublicIntakeForm, submitPublicIntakeForm, upsertBoardIntakeForm } from '../services/intakeForms'
 import { brandingFile, currentBranding } from '../branding'
 import {
   INSTANCE_LOGO_MAX_BYTES,
@@ -280,7 +281,7 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
   })
 
   // Public liveness check. "app" lets the native apps confirm an address is a Waypoint server.
-  app.get('/healthz', (c) => c.json({ ok: true, app: 'waypoint', version: ctx.config.version }))
+  app.get('/healthz', (c) => c.json({ ok: true, app: 'woodstack', version: ctx.config.version }))
 
   // Instance branding (app name, tagline, logos, theme pack). Public: the sign-in page needs it.
   app.get('/api/branding', (c) => c.json(instanceBrandingPayload(ctx), 200, { 'cache-control': 'no-cache' }))
@@ -417,6 +418,29 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
       newPassword: typeof body.newPassword === 'string' ? body.newPassword : '',
     })
     return c.json({ ok: true, me: memberDto(updated) })
+  })
+
+  // ---- Public board intake form routes (no login required when enabled; 404 when disabled) ----
+  app.get('/api/public/intake/:slug', (c) => {
+    const form = getPublicIntakeForm(ctx, c.req.param('slug'))
+    return c.json({ form }, 200, { 'cache-control': 'no-store' })
+  })
+
+  app.post('/api/public/intake/:slug', async (c) => {
+    const ip = clientIp(c, ctx.config) || 'unknown'
+    const body = await readJson(c)
+    const result = submitPublicIntakeForm(
+      ctx,
+      c.req.param('slug'),
+      {
+        title: body.title,
+        description: body.description,
+        dueAt: body.dueAt,
+        customValues: body.customValues,
+      },
+      ip,
+    )
+    return c.json(result, 201, { 'cache-control': 'no-store' })
   })
 
   // ---- Public invite acceptance routes (no login required; the invite token is the credential) ----
@@ -1696,6 +1720,29 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
     deleteBaseline(ctx, actor, c.req.param('id'))
     return c.json({ ok: true })
   })
+  // ---- Board Intake Form admin config ----
+  app.get('/api/boards/:id/intake-form', (c) => {
+    const actor = requireActor(c)
+    const form = getBoardIntakeForm(ctx, actor, c.req.param('id'))
+    return c.json({ form })
+  })
+
+  app.put('/api/boards/:id/intake-form', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const form = upsertBoardIntakeForm(ctx, actor, c.req.param('id'), {
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+      targetListId: body.targetListId === null ? null : typeof body.targetListId === 'string' ? body.targetListId : undefined,
+      title: typeof body.title === 'string' ? body.title : undefined,
+      description: typeof body.description === 'string' ? body.description : undefined,
+      allowDueDate: typeof body.allowDueDate === 'boolean' ? body.allowDueDate : undefined,
+      fieldIds: Array.isArray(body.fieldIds) ? body.fieldIds.filter((x): x is string => typeof x === 'string') : undefined,
+      slug: typeof body.slug === 'string' ? body.slug : undefined,
+      regenerateSlug: body.regenerateSlug === true,
+    })
+    return c.json({ form })
+  })
+
   app.post('/api/boards/:id/ai/schedule-repair', async (c) => {
     const actor = requireActor(c)
     const body = await readJson(c).catch(() => ({} as Record<string, unknown>))

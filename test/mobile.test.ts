@@ -108,7 +108,7 @@ describe('mobile bearer session auth', () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as { ok: boolean; app: string }
     expect(body.ok).toBe(true)
-    expect(body.app).toBe('waypoint')
+    expect(body.app).toBe('woodstack')
   })
 })
 

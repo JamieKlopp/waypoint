@@ -11,6 +11,7 @@ export type Route =
   | { name: 'jira' }
   | { name: 'admin' }
   | { name: 'invite'; token: string }
+  | { name: 'intake'; slug: string }
   | { name: 'attachment'; attachmentId: string }
   | { name: 'board'; boardId: string; view: 'board' | 'archive' | 'activity' | 'card' | 'calendar' | 'timeline' | 'gantt' | 'table'; cardId?: string }
 
@@ -28,6 +29,7 @@ export function parseRoute(pathname = location.pathname): Route {
   if (parts[0] === 'jira') return { name: 'jira' }
   if (parts[0] === 'admin') return { name: 'admin' }
   if (parts[0] === 'invite' && parts[1]) return { name: 'invite', token: decodeURIComponent(parts[1]) }
+  if (parts[0] === 'intake' && parts[1]) return { name: 'intake', slug: decodeURIComponent(parts[1]) }
   if (parts[0] === 'view' && parts[1] === 'attachment' && parts[2]) return { name: 'attachment', attachmentId: decodeURIComponent(parts[2]) }
   if (parts[0] === 'b' && parts[1]) {
     const boardId = decodeURIComponent(parts[1])

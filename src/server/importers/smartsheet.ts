@@ -1,3 +1,4 @@
+import { formatImportedBoardTitle } from './title'
 import type { CustomFieldValue, ImportMode } from '../../shared/types'
 import { LABEL_COLOR_KEYS } from '../../shared/palette'
 import { normalizeUsername } from '../../shared/mentions'
@@ -369,9 +370,7 @@ export const smartsheetAdapter: ImportAdapter = {
   },
 
   normalize(input: unknown, context?: { filename?: string; mode?: ImportMode }): WaypointImportBundle {
-    const fallbackName = context?.filename
-      ? context.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Smartsheet Import'
-      : 'Smartsheet Import'
+    const fallbackName = formatImportedBoardTitle(context?.filename, 'Smartsheet Import')
 
     const membersByKey = new Map<string, ImportBundleMember>()
     const warnings: string[] = []

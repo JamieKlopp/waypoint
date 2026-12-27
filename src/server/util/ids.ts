@@ -9,7 +9,7 @@ export function randomId(length = 12): string {
   return out
 }
 
-export type IdPrefix = 'th' | 'ws' | 'mb' | 'bd' | 'ls' | 'cd' | 'cl' | 'ci' | 'cm' | 'at' | 'lb' | 'nt' | 'lk' | 'dp' | 'tp' | 'jr' | 'iv' | 'fb' | 'tk' | 'cf' | 'ij' | 'apb' | 'bl' | 'rl' | 'sv' | 'si'
+export type IdPrefix = 'th' | 'ws' | 'mb' | 'bd' | 'ls' | 'cd' | 'cl' | 'ci' | 'cm' | 'at' | 'lb' | 'nt' | 'lk' | 'dp' | 'tp' | 'jr' | 'iv' | 'fb' | 'tk' | 'cf' | 'ij' | 'apb' | 'bl' | 'rl' | 'sv' | 'si' | 'ifm'
 
 export function newId(prefix: IdPrefix): string {
   return `${prefix}_${randomId(12)}`

@@ -639,6 +639,7 @@ export interface ScheduleRepairOption {
 }
 
 export interface ScheduleRepairProposal {
+  onTrack?: boolean
   summary: string
   impactDays: number
   source: 'ai' | 'heuristic'
@@ -721,4 +722,34 @@ export interface MyWorkResponse {
   upcoming: MyWorkItem[]
   noDueDate: MyWorkItem[]
   total: number
+}
+
+export interface BoardIntakeForm {
+  id: string | null
+  boardId: string
+  slug: string
+  enabled: boolean
+  targetListId: string | null
+  title: string
+  description: string
+  allowDueDate: boolean
+  fieldIds: string[]
+  submitCount: number
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+export interface PublicIntakeField {
+  id: string
+  name: string
+  fieldType: CustomFieldType
+  options: string[]
+}
+
+export interface PublicIntakeForm {
+  slug: string
+  title: string
+  description: string
+  allowDueDate: boolean
+  fields: PublicIntakeField[]
 }

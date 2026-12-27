@@ -1,3 +1,4 @@
+import { formatImportedBoardTitle } from './title'
 import type { CustomFieldValue, ImportMode } from '../../shared/types'
 import { LABEL_COLOR_KEYS } from '../../shared/palette'
 import { normalizeUsername } from '../../shared/mentions'
@@ -80,14 +81,7 @@ export const airtableAdapter: ImportAdapter = {
       throw badRequest('Airtable CSV has no rows to import')
     }
 
-    const cleanedFilename = context?.filename
-      ? context.filename
-          .replace(/\.[^.]+$/, '')
-          .replace(/[-_\s]*grid view$/i, '')
-          .replace(/[_-]+/g, ' ')
-          .trim()
-      : ''
-    const boardName = (cleanedFilename || 'Airtable Import').slice(0, 200)
+    const boardName = formatImportedBoardTitle(context?.filename, 'Airtable Import')
 
     const nameKey = findHeader(headers, NAME_CANDIDATES) ?? headers[0]
     const statusKey = findHeader(headers, STATUS_CANDIDATES)

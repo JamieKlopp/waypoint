@@ -1,3 +1,4 @@
+import { formatImportedBoardTitle } from './title'
 import type { CustomFieldValue, ImportMode } from '../../shared/types'
 import { LABEL_COLOR_KEYS } from '../../shared/palette'
 import { normalizeUsername } from '../../shared/mentions'
@@ -91,9 +92,7 @@ export const asanaAdapter: ImportAdapter = {
     const warnings: string[] = []
     const unmappedFields: string[] = []
 
-    const boardNameFromFile = context?.filename
-      ? context.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
-      : ''
+    const boardNameFromFile = context?.filename ? formatImportedBoardTitle(context.filename, '') : ''
     const firstProject = rows.map((r) => col(r, ['projects'])).find(Boolean)?.split(',')[0]?.trim() || ''
     const boardName = (firstProject || boardNameFromFile || 'Asana Import').slice(0, 200)
 

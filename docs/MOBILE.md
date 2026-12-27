@@ -20,7 +20,7 @@ In the native apps the client is loaded from `capacitor://localhost` (iOS) or `h
 
 On the web these return the same relative paths as before. In the native apps they point at the saved server address. The address is stored with `@capacitor/preferences` (and mirrored to `localStorage`).
 
-First launch shows **Connect to Woodstack Server**. The app checks `GET /healthz`, which answers `{"ok":true,"app":"waypoint"}`, before saving the address. **Switch server** is on the sign-in screen and in the account menu.
+First launch shows **Connect to Woodstack Server**. The app checks `GET /healthz`, which answers `{"ok":true,"app":"woodstack"}`, before saving the address. **Switch server** is on the sign-in screen and in the account menu.
 
 ### Sign-in
 

@@ -615,6 +615,25 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX sso_identities_member ON sso_identities(member_id);
   `,
+  `
+  -- Migration 21: Public board intake forms.
+  CREATE TABLE board_intake_forms (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL UNIQUE REFERENCES boards(id) ON DELETE CASCADE,
+    slug TEXT NOT NULL UNIQUE,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    target_list_id TEXT REFERENCES lists(id) ON DELETE SET NULL,
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    allow_due_date INTEGER NOT NULL DEFAULT 1,
+    field_ids_json TEXT NOT NULL DEFAULT '[]',
+    submit_count INTEGER NOT NULL DEFAULT 0,
+    created_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX board_intake_forms_slug ON board_intake_forms(slug);
+  `,
 ]
 
 /** Migrations (0-based index) that rebuild tables and must run with foreign keys switched off. */

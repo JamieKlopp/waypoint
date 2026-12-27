@@ -1,3 +1,4 @@
+import { formatImportedBoardTitle } from './title'
 import type { CustomFieldValue, ImportMode } from '../../shared/types'
 import { LABEL_COLOR_KEYS } from '../../shared/palette'
 import { normalizeUsername } from '../../shared/mentions'
@@ -434,9 +435,7 @@ export const mondayAdapter: ImportAdapter = {
   },
 
   normalize(input: unknown, context?: { filename?: string; mode?: ImportMode }): WaypointImportBundle {
-    const fallbackName = context?.filename
-      ? context.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Monday Import'
-      : 'Monday Import'
+    const fallbackName = formatImportedBoardTitle(context?.filename, 'Monday Import')
 
     const membersByKey = new Map<string, ImportBundleMember>()
     const warnings: string[] = []

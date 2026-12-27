@@ -9,7 +9,7 @@ import type {
   ScheduleRepairProposal,
 } from '../../shared/types'
 import { addDays, dayDiff, localDay, todayKey } from '../../shared/schedule'
-import { buildTimelineTree, computeCriticalPath, computeSummaryRollups, dayKeyToIso } from '../../shared/cpm'
+import { buildTimelineTree, cardDayBounds, computeConstrainedDates, computeCriticalPath, computeSummaryRollups, dayKeyToIso } from '../../shared/cpm'
 import { badRequest, notFound } from '../util/errors'
 import { newId } from '../util/ids'
 import { requireBoardAccess } from './permissions'
@@ -123,6 +123,22 @@ function minimalCardSummary(c: CardRow): CardSummary {
   }
 }
 
+function countViolatedDependencies(cards: CardRow[], deps: CardDependency[]): number {
+  const byId = new Map(cards.map((c) => [c.id, c]))
+  let violations = 0
+  for (const dep of deps) {
+    const pred = byId.get(dep.predecessorCardId)
+    const succ = byId.get(dep.successorCardId)
+    if (!pred || !succ || succ.due_complete) continue
+    const predSpan = cardDayBounds({ startAt: pred.start_at ?? null, dueAt: pred.due_at ?? null, isMilestone: !!pred.is_milestone })
+    const succSpan = cardDayBounds({ startAt: succ.start_at ?? null, dueAt: succ.due_at ?? null, isMilestone: !!succ.is_milestone })
+    if (!predSpan.startDay || !predSpan.endDay || !succSpan.startDay || !succSpan.endDay) continue
+    const constrained = computeConstrainedDates(predSpan, succSpan, dep.depType, dep.lagDays || 0)
+    if (constrained?.shifted) violations++
+  }
+  return violations
+}
+
 function buildDeterministicScheduleRepair(
   cards: CardRow[],
   deps: CardDependency[],
@@ -148,6 +164,20 @@ function buildDeterministicScheduleRepair(
     if (due && due < today) {
       const od = dayDiff(due, today)
       if (od > maxSlip) maxSlip = od
+    }
+  }
+
+  const violatedDeps = countViolatedDependencies(cards, deps)
+
+  // On-track guard: do not propose re-baselining future tasks when there is zero slip,
+  // zero overdue tasks, and zero violated dependencies.
+  if (overdueCards.length === 0 && maxSlip <= 0 && violatedDeps === 0) {
+    return {
+      onTrack: true,
+      summary: `Schedule is on track (${criticalTaskIds.size} critical-path ${criticalTaskIds.size === 1 ? 'task' : 'tasks'}, 0 overdue, 0d baseline slip). No schedule repair needed.`,
+      impactDays: 0,
+      source: 'heuristic',
+      options: [],
     }
   }
 
@@ -255,6 +285,7 @@ function buildDeterministicScheduleRepair(
         : `Schedule is currently on track (${criticalTaskIds.size} critical-path tasks). Proposed optimization options below.`
 
   return {
+    onTrack: false,
     summary,
     impactDays: maxSlip,
     source: 'heuristic',
@@ -326,6 +357,7 @@ export async function proposeScheduleRepair(
   const today = todayKey()
 
   const fallback = buildDeterministicScheduleRepair(cards, deps, cpm.criticalTaskIds, baselineMap, today)
+  if (fallback.onTrack) return fallback
 
   const env = opts.env ?? process.env
   const resolved = resolveAiProvider(ctx, env)
@@ -398,6 +430,7 @@ export async function proposeScheduleRepair(
         }
         if (options.length > 0) {
           return {
+            onTrack: false,
             summary: typeof parsed.summary === 'string' && parsed.summary.trim() ? parsed.summary.trim() : fallback.summary,
             impactDays: typeof parsed.impactDays === 'number' && Number.isFinite(parsed.impactDays) ? Math.round(parsed.impactDays) : fallback.impactDays,
             source: 'ai',

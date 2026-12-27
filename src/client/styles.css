@@ -5136,3 +5136,115 @@ html.native-app input, html.native-app textarea, html.native-app select { font-s
 }
 .my-work-board-pill .dot { width: 8px; height: 8px; border-radius: 50%; }
 .my-work-due { font-size: 0.8rem; white-space: nowrap; }
+
+/* Sprint 1: Table Grouping & Public Board Intake Forms */
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.table-group-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.table-group-control select {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
+  background: var(--surface, #fff);
+  color: inherit;
+}
+.table-group-meta {
+  font-size: 0.8rem;
+  opacity: 0.72;
+}
+.table-group-header td {
+  background: rgba(148, 163, 184, 0.12);
+  font-weight: 600;
+  padding: 6px 10px;
+}
+.table-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.table-group-pill {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+}
+.table-group-count {
+  font-size: 0.75rem;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+}
+.table-group-rollup td {
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.85;
+  background: rgba(148, 163, 184, 0.06);
+  border-bottom: 2px solid var(--border, rgba(148, 163, 184, 0.25));
+}
+.intake-card {
+  max-width: 560px;
+  width: 100%;
+  text-align: left;
+}
+.intake-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.intake-desc {
+  margin: 0;
+  opacity: 0.82;
+}
+.intake-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.intake-modal {
+  max-width: 520px;
+  width: 100%;
+}
+.intake-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.intake-link-row {
+  display: flex;
+  gap: 8px;
+}
+.intake-link-row input {
+  flex: 1;
+}
+.intake-field-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.intake-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.intake-modal-actions {
+  display: flex;
+  gap: 8px;
+}

@@ -1,3 +1,4 @@
+import { formatImportedBoardTitle } from './title'
 import type { CustomFieldValue, ImportMode } from '../../shared/types'
 import { LABEL_COLOR_KEYS } from '../../shared/palette'
 import { normalizeUsername } from '../../shared/mentions'
@@ -145,9 +146,7 @@ export const clickupAdapter: ImportAdapter = {
     const warnings: string[] = []
     const unmappedFields: string[] = []
 
-    const boardNameFromFile = context?.filename
-      ? context.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
-      : ''
+    const boardNameFromFile = context?.filename ? formatImportedBoardTitle(context.filename, '') : ''
     const firstListName = rows.map((r) => col(r, ['list name', 'folder name', 'space name'])).find(Boolean) || ''
     const boardName = (firstListName || boardNameFromFile || 'ClickUp Import').slice(0, 200)
 

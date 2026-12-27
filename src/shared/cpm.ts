@@ -471,28 +471,55 @@ export function computeCriticalPath(
       if (next === 0) queue.push(e.successorCardId)
     }
   }
-  // Append any remaining nodes if graph had an external cycle
+  // Append any remaining nodes if graph had a cycle, and break back-edges so CPM runs on a strict DAG
   if (topo.length < datedLeaves.length) {
     const inTopo = new Set(topo)
     for (const t of datedLeaves) if (!inTopo.has(t.id)) topo.push(t.id)
   }
+  const topoIndex = new Map<string, number>()
+  topo.forEach((id, idx) => topoIndex.set(id, idx))
 
-  // Forward pass
+  const dagDeps = validDeps.filter((d) => (topoIndex.get(d.predecessorCardId) ?? 0) < (topoIndex.get(d.successorCardId) ?? 0))
+  const dagOutEdges = new Map<string, CardDependency[]>()
+  const dagInEdges = new Map<string, CardDependency[]>()
+  for (const t of datedLeaves) {
+    dagOutEdges.set(t.id, [])
+    dagInEdges.set(t.id, [])
+  }
+  for (const d of dagDeps) {
+    dagOutEdges.get(d.predecessorCardId)!.push(d)
+    dagInEdges.get(d.successorCardId)!.push(d)
+  }
+
+  // Forward pass (pure topological longest-path CPM over dependency network)
+  // When a board has dependencies, root tasks start at ES=0 and dependent tasks derive ES strictly
+  // from their incoming dependencies (so manual/weekend gaps between dates never break the driving chain).
+  // When a board has no dependencies at all, preserve each task's scheduled baseStart offset.
+  const hasNetwork = dagDeps.length > 0
   const ES = new Map<string, number>()
   const EF = new Map<string, number>()
   for (const id of topo) {
-    let es = baseStart.get(id)!
     const d = dur.get(id)!
-    for (const e of inEdges.get(id) ?? []) {
-      const uES = ES.get(e.predecessorCardId) ?? baseStart.get(e.predecessorCardId)!
-      const uEF = EF.get(e.predecessorCardId) ?? uES + dur.get(e.predecessorCardId)!
-      const L = e.lagDays || 0
-      let reqES = es
-      if (e.depType === 'FS') reqES = uEF + L
-      else if (e.depType === 'SS') reqES = uES + L
-      else if (e.depType === 'FF') reqES = uEF + L - d
-      else if (e.depType === 'SF') reqES = uES + L - d
-      if (reqES > es) es = reqES
+    const incoming = dagInEdges.get(id) ?? []
+    let es: number
+    if (!hasNetwork) {
+      es = baseStart.get(id)!
+    } else if (incoming.length === 0) {
+      es = 0
+    } else {
+      es = -Infinity
+      for (const e of incoming) {
+        const uES = ES.get(e.predecessorCardId) ?? 0
+        const uEF = EF.get(e.predecessorCardId) ?? uES + (dur.get(e.predecessorCardId) ?? 0)
+        const L = e.lagDays || 0
+        let reqES = 0
+        if (e.depType === 'FS') reqES = uEF + L
+        else if (e.depType === 'SS') reqES = uES + L
+        else if (e.depType === 'FF') reqES = uEF + L - d
+        else if (e.depType === 'SF') reqES = uES + L - d
+        if (reqES > es) es = reqES
+      }
+      if (!Number.isFinite(es) || es < 0) es = 0
     }
     ES.set(id, es)
     EF.set(id, es + d)
@@ -514,7 +541,7 @@ export function computeCriticalPath(
     const du = dur.get(u)!
     let lf = LF.get(u)!
     let ls = lf - du
-    for (const e of outEdges.get(u) ?? []) {
+    for (const e of dagOutEdges.get(u) ?? []) {
       const vLS = LS.get(e.successorCardId)!
       const vLF = LF.get(e.successorCardId)!
       const L = e.lagDays || 0
@@ -558,7 +585,7 @@ export function computeCriticalPath(
   }
 
   const criticalDepIds = new Set<string>()
-  for (const d of validDeps) {
+  for (const d of dagDeps) {
     if (!criticalTaskIds.has(d.predecessorCardId) || !criticalTaskIds.has(d.successorCardId)) continue
     const uES = ES.get(d.predecessorCardId)!
     const uEF = EF.get(d.predecessorCardId)!

@@ -1,3 +1,4 @@
+import { formatImportedBoardTitle } from './title'
 import type { CustomFieldValue, ImportMode } from '../../shared/types'
 import { LABEL_COLOR_KEYS } from '../../shared/palette'
 import { normalizeUsername } from '../../shared/mentions'
@@ -174,9 +175,7 @@ export const jiraAdapter: ImportAdapter = {
     const warnings: string[] = []
     const unmappedFields: string[] = []
 
-    const boardNameFromFile = context?.filename
-      ? context.filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
-      : ''
+    const boardNameFromFile = context?.filename ? formatImportedBoardTitle(context.filename, '') : ''
     const firstProject =
       dataRows.map((r) => getFirst(r, ['project name', 'project key'])).find(Boolean) || ''
     const boardName = (firstProject || boardNameFromFile || 'Jira Import').slice(0, 200)
