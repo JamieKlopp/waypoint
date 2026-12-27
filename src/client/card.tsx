@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LABEL_COLOR_KEYS, LABEL_COLORS, labelHex, onColor } from '../shared/palette'
 import { SURFACE_SWATCHES } from '../shared/color'
 import { parseMiroUrl } from '../shared/miro'
-import type { Attachment, CardDetail, CardRelation, Comment, JiraLink, Member, SearchResult } from '../shared/types'
+import type { Attachment, CardDetail, CardRelation, Comment, CustomFieldDef, CustomFieldType, CustomFieldValue, JiraLink, Member, SearchResult } from '../shared/types'
 import { api, asset } from './api'
 import { ago } from './format'
 import { ActivityFeed } from './activityFeed'
@@ -93,6 +93,7 @@ export function CardSheet({ cardId, boardId, onClose }: { cardId: string; boardI
               members={members}
               lists={snapshot?.lists ?? []}
               labels={snapshot?.labels ?? []}
+              customFields={snapshot?.customFields ?? []}
               onRefresh={refresh}
               onError={(text) => showToast({ text })}
               onClose={onClose}
@@ -111,6 +112,7 @@ function Detail({
   members,
   lists,
   labels,
+  customFields,
   onRefresh,
   onError,
   onClose,
@@ -121,6 +123,7 @@ function Detail({
   members: Member[]
   lists: { id: string; title: string; color?: string | null }[]
   labels: { id: string; name: string; color: string }[]
+  customFields: CustomFieldDef[]
   onRefresh: () => Promise<void>
   onError: (text: string) => void
   onClose: () => void
@@ -280,6 +283,18 @@ function Detail({
               <p className="muted">No description yet.</p>
             )}
           </section>
+
+          {(customFields.length > 0 || canEdit) && (
+            <CustomFieldsSection
+              boardId={card.board.id}
+              cardId={card.id}
+              fields={customFields}
+              values={card.customValues ?? {}}
+              canEdit={canEdit}
+              onRefresh={onRefresh}
+              onError={onError}
+            />
+          )}
           {canEdit && undoStack.length > 0 && (
             <ChecklistUndoBanner entry={undoStack[undoStack.length - 1]} count={undoStack.length} busy={undoBusy} onUndo={() => void undoChecklistDelete()} onDismiss={() => setUndoStack([])} />
           )}
@@ -1232,5 +1247,198 @@ function AddLabel({ boardId, onRefresh, onError }: { boardId: string; onRefresh:
       <input aria-label="Label name" placeholder="Optional name" value={name} onChange={(event) => setName(event.target.value)} />
       <button className="ghost" type="submit">Add</button>
     </form>
+  )
+}
+
+
+function CustomFieldsSection({
+  boardId,
+  cardId,
+  fields,
+  values,
+  canEdit,
+  onRefresh,
+  onError,
+}: {
+  boardId: string
+  cardId: string
+  fields: CustomFieldDef[]
+  values: Record<string, CustomFieldValue>
+  canEdit: boolean
+  onRefresh: () => Promise<void>
+  onError: (text: string) => void
+}) {
+  const [adding, setAdding] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newType, setNewType] = useState<CustomFieldType>('text')
+  const [newOptions, setNewOptions] = useState('')
+
+  async function saveValue(fieldId: string, value: CustomFieldValue) {
+    try {
+      await api('api/cards/' + encodeURIComponent(cardId) + '/custom-fields/' + encodeURIComponent(fieldId), {
+        method: 'PUT',
+        body: JSON.stringify({ value }),
+      })
+      await onRefresh()
+    } catch (err) {
+      onError(messageOf(err))
+    }
+  }
+
+  async function createField(event: React.FormEvent) {
+    event.preventDefault()
+    if (!newName.trim()) return
+    try {
+      const options = newOptions
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+      await api('api/boards/' + encodeURIComponent(boardId) + '/custom-fields', {
+        method: 'POST',
+        body: JSON.stringify({ name: newName.trim(), fieldType: newType, options }),
+      })
+      setNewName('')
+      setNewOptions('')
+      setAdding(false)
+      await onRefresh()
+    } catch (err) {
+      onError(messageOf(err))
+    }
+  }
+
+  return (
+    <section className="stack" style={{ marginTop: 12 }}>
+      <div className="split">
+        <h3>Custom fields</h3>
+        {canEdit && (
+          <button type="button" className="text-btn" onClick={() => setAdding((v) => !v)}>
+            {adding ? 'Cancel' : '+ Add field'}
+          </button>
+        )}
+      </div>
+      {adding && (
+        <form className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }} onSubmit={(e) => void createField(e)}>
+          <input
+            placeholder="Field name"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            style={{ flex: 1, minWidth: 140 }}
+          />
+          <select value={newType} onChange={(e) => setNewType(e.target.value as CustomFieldType)}>
+            <option value="text">Text</option>
+            <option value="number">Number</option>
+            <option value="date">Date</option>
+            <option value="checkbox">Checkbox</option>
+            <option value="select">Select</option>
+            <option value="multi_select">Multi-select</option>
+            <option value="people">People</option>
+            <option value="url">URL</option>
+          </select>
+          {(newType === 'select' || newType === 'multi_select') && (
+            <input
+              placeholder="Options (comma-separated)"
+              value={newOptions}
+              onChange={(e) => setNewOptions(e.target.value)}
+              style={{ flex: 1, minWidth: 160 }}
+            />
+          )}
+          <button type="submit" className="primary">Add</button>
+        </form>
+      )}
+      {fields.length === 0 ? (
+        <p className="muted" style={{ margin: 0 }}>No custom fields on this board yet.</p>
+      ) : (
+        <div className="stack" style={{ gap: 8 }}>
+          {fields.map((field) => (
+            <CustomFieldRow
+              key={field.id}
+              field={field}
+              value={values[field.id] ?? null}
+              canEdit={canEdit}
+              onSave={(val) => void saveValue(field.id, val)}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function CustomFieldRow({
+  field,
+  value,
+  canEdit,
+  onSave,
+}: {
+  field: CustomFieldDef
+  value: CustomFieldValue
+  canEdit: boolean
+  onSave: (val: CustomFieldValue) => void
+}) {
+  const initialText = Array.isArray(value) ? value.join(', ') : value === null || value === undefined ? '' : String(value)
+  const [draft, setDraft] = useState(initialText)
+  useEffect(() => {
+    setDraft(initialText)
+  }, [initialText])
+
+  if (field.fieldType === 'checkbox') {
+    return (
+      <label className="split" style={{ alignItems: 'center' }}>
+        <span className="field-label">{field.name}</span>
+        <input
+          type="checkbox"
+          checked={value === true}
+          disabled={!canEdit}
+          onChange={(e) => onSave(e.target.checked)}
+        />
+      </label>
+    )
+  }
+
+  if (field.fieldType === 'select' && field.options.length > 0) {
+    return (
+      <label className="split" style={{ alignItems: 'center', gap: 12 }}>
+        <span className="field-label">{field.name}</span>
+        <select
+          value={typeof value === 'string' ? value : ''}
+          disabled={!canEdit}
+          onChange={(e) => onSave(e.target.value || null)}
+        >
+          <option value="">—</option>
+          {field.options.map((opt) => (
+            <option key={opt} value={opt}>{opt}</option>
+          ))}
+        </select>
+      </label>
+    )
+  }
+
+  return (
+    <label className="split" style={{ alignItems: 'center', gap: 12 }}>
+      <span className="field-label">{field.name}</span>
+      <input
+        type={field.fieldType === 'number' ? 'number' : field.fieldType === 'date' ? 'date' : field.fieldType === 'url' ? 'url' : 'text'}
+        value={field.fieldType === 'date' && draft.length >= 10 ? draft.slice(0, 10) : draft}
+        disabled={!canEdit}
+        placeholder={field.fieldType === 'multi_select' || field.fieldType === 'people' ? 'Comma-separated' : '—'}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          if (draft === initialText) return
+          if (!draft.trim()) {
+            onSave(null)
+            return
+          }
+          if (field.fieldType === 'number') {
+            const n = Number(draft)
+            if (Number.isFinite(n)) onSave(n)
+          } else if (field.fieldType === 'multi_select' || field.fieldType === 'people') {
+            onSave(draft.split(',').map((s) => s.trim()).filter(Boolean))
+          } else {
+            onSave(draft.trim())
+          }
+        }}
+        style={{ maxWidth: 260 }}
+      />
+    </label>
   )
 }

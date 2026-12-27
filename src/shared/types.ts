@@ -134,6 +134,9 @@ export interface BoardSummary {
   thumbnailThemeTokens?: ThemeTokens | null
   /** Palette drawn from the board's background image, when it has one (for 'Match background' and the designer). */
   backgroundThemeTokens?: ThemeTokens | null
+  defaultView?: BoardDefaultView | null
+  viewPreset?: BoardViewPreset | null
+  importJobId?: string | null
 }
 
 export interface BoardBackground {
@@ -199,6 +202,7 @@ export interface CardSummary {
   percentComplete: number
   isMilestone: boolean
   timelineOrder: number | null
+  customValues?: Record<string, CustomFieldValue>
   archivedAt: string | null
   createdAt: string
   updatedAt: string
@@ -255,6 +259,7 @@ export interface BoardSnapshot {
   dependencies?: CardDependency[]
   /** Saved custom themes, so every viewer (including embeds) can paint a board that uses one. */
   customThemes?: CustomTheme[]
+  customFields?: CustomFieldDef[]
 }
 
 export interface CheckItem {
@@ -479,4 +484,127 @@ export interface AiPmJob {
   dependencyCount: number
   createdAt: string
   updatedAt: string
+}
+
+export type CustomFieldType = 'text' | 'number' | 'date' | 'checkbox' | 'select' | 'multi_select' | 'people' | 'url'
+
+export type CustomFieldValue = string | number | boolean | string[] | null
+
+export interface CustomFieldDef {
+  id: string
+  boardId: string
+  name: string
+  fieldType: CustomFieldType
+  options: string[]
+  position: number
+  sourceId: string | null
+  createdAt: string
+}
+
+export type BoardDefaultView = 'board' | 'table' | 'timeline' | 'gantt' | 'calendar'
+export type BoardViewPreset = 'trello' | 'asana' | 'monday'
+
+export type ImportSourceKind = 'trello' | 'asana' | 'monday'
+export type ImportMode = 'file' | 'api_token'
+export type ImportJobStatus = 'staged' | 'previewed' | 'committing' | 'done' | 'failed' | 'rolled_back'
+
+export interface ImportSourceSummary {
+  id: string
+  name: string
+  url: string | null
+  closed: boolean
+  description: string | null
+}
+
+export interface ImportV2BoardPreview {
+  sourceId: string | null
+  boardName: string
+  lists: number
+  archivedLists: number
+  cards: number
+  subtasks: number
+  archivedCards: number
+  checklists: number
+  checkItems: number
+  comments: number
+  attachments: number
+  labels: number
+  dependencies: number
+  customFields: Array<{ sourceId: string; name: string; fieldType: CustomFieldType; options: string[] }>
+  suggestedVisibility: Visibility
+  defaultView: BoardDefaultView | null
+  viewPreset: BoardViewPreset | null
+  previouslyImported: { boardId: string; title: string } | null
+}
+
+export interface ImportV2Preview {
+  sourceKind: ImportSourceKind
+  mode: ImportMode
+  boards: ImportV2BoardPreview[]
+  totals: {
+    boards: number
+    lists: number
+    cards: number
+    subtasks: number
+    checklists: number
+    checkItems: number
+    comments: number
+    attachments: number
+    labels: number
+    dependencies: number
+    customFields: number
+  }
+  members: Array<{
+    sourceId: string
+    username: string
+    fullName: string
+    email: string | null
+    suggestedMemberId: string | null
+    isBoardAdmin: boolean
+  }>
+  warnings: string[]
+  unmappedFields: string[]
+}
+
+export interface ImportV2Result {
+  jobId: string
+  sourceKind: ImportSourceKind
+  mode: ImportMode
+  boards: Array<{
+    boardId: string
+    title: string
+    defaultView: BoardDefaultView | null
+    viewPreset: BoardViewPreset | null
+  }>
+  counts: {
+    boards: number
+    lists: number
+    cards: number
+    subtasks: number
+    checklists: number
+    checkItems: number
+    comments: number
+    attachments: number
+    labels: number
+    dependencies: number
+    customFields: number
+    customValues: number
+    membersCreated: number
+    activity: number
+  }
+  warnings: string[]
+}
+
+export interface ImportJobSummary {
+  id: string
+  sourceKind: ImportSourceKind | string
+  mode: ImportMode | string
+  status: ImportJobStatus
+  boardIds: string[]
+  boardTitles: string[]
+  warnings: string[]
+  createdBy: string | null
+  createdAt: string
+  finishedAt: string | null
+  canUndo: boolean
 }

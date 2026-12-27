@@ -18,6 +18,9 @@ import type { Actor, AttachmentRow, BoardRow, CardDependencyRow, CardRow, Checkl
 import { purgeOrphanFiles } from './files'
 import { purgeBoardThumbnail } from './boardThumbnails'
 import { customThemeCanvas, isCustomThemeCanvas, listCustomThemes } from './customThemes'
+import { listCustomFieldsForBoard } from './customFields'
+import { isBoardDefaultView, isBoardViewPreset } from '../../shared/viewPresets'
+import type { BoardDefaultView, BoardViewPreset } from '../../shared/types'
 import { isCustomThemeKey } from '../../shared/customTheme'
 
 export function normalizeMiro(raw: string | null | undefined): string | null {
@@ -125,6 +128,7 @@ export function getSnapshot(ctx: Ctx, member: MemberRow, boardId: string): Board
         createdAt: d.created_at,
       })),
     customThemes: listCustomThemes(ctx),
+    customFields: listCustomFieldsForBoard(ctx, boardId),
   }
 }
 
@@ -318,6 +322,8 @@ export interface UpdateBoardInput {
   color?: string
   miroUrl?: string | null
   isTemplate?: boolean
+  defaultView?: BoardDefaultView | null
+  viewPreset?: BoardViewPreset | null
 }
 
 export function updateBoard(ctx: Ctx, actor: Actor, boardId: string, patch: UpdateBoardInput): BoardSummary {
@@ -348,12 +354,22 @@ export function updateBoard(ctx: Ctx, actor: Actor, boardId: string, patch: Upda
     next.is_template = patch.isTemplate ? 1 : 0
     changes.template = !!patch.isTemplate
   }
+  if (patch.defaultView !== undefined) {
+    if (patch.defaultView !== null && !isBoardDefaultView(patch.defaultView)) throw badRequest('Invalid defaultView')
+    next.default_view = patch.defaultView
+    if (next.default_view !== (b.default_view ?? null)) changes.defaultView = next.default_view
+  }
+  if (patch.viewPreset !== undefined) {
+    if (patch.viewPreset !== null && !isBoardViewPreset(patch.viewPreset)) throw badRequest('Invalid viewPreset')
+    next.view_preset = patch.viewPreset
+    if (next.view_preset !== (b.view_preset ?? null)) changes.viewPreset = next.view_preset
+  }
   const at = ctx.now().toISOString()
   ctx.db.tx(() => {
     ctx.db.run(
-      `UPDATE boards SET title = ?, description = ?, visibility = ?, color = ?, miro_url = ?, is_template = ?, updated_at = ?
+      `UPDATE boards SET title = ?, description = ?, visibility = ?, color = ?, miro_url = ?, is_template = ?, default_view = ?, view_preset = ?, updated_at = ?
        WHERE id = ?`,
-      [next.title, next.description, next.visibility, next.color, next.miro_url, next.is_template, at, boardId],
+      [next.title, next.description, next.visibility, next.color, next.miro_url, next.is_template, next.default_view ?? null, next.view_preset ?? null, at, boardId],
     )
     if (Object.keys(changes).length) {
       logActivity(ctx, { boardId, memberId: actor.member.id, type: 'board_updated', data: changes })

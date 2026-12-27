@@ -4,7 +4,7 @@ import { createCustomTheme, deleteCustomTheme, listCustomThemes, updateCustomThe
 import { createReadStream } from 'node:fs'
 import fsp from 'node:fs/promises'
 import { Readable } from 'node:stream'
-import { Hono, type MiddlewareHandler } from 'hono'
+import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import type { Ctx } from '../context'
 import { jiraConfigured } from '../config'
@@ -75,6 +75,9 @@ import { isOfficeDocument, officePdf } from '../services/officePreview'
 import { searchCards, type SearchQuery } from '../services/search'
 import { rollup } from '../services/rollup'
 import { importBoardExport, parseBoardExport, previewBoardExport } from '../services/importBoard'
+import { createCustomField, deleteCustomField, isCustomFieldType, listCustomFields, setCardCustomValue, updateCustomField } from '../services/customFields'
+import { commitBundle, detectAdapter, getAdapter, isImportSourceKind, listImportJobs, previewBundle, trelloAdapter, undoImportJob, type WaypointImportBundle } from '../importers'
+import { isBoardDefaultView, isBoardViewPreset } from '../../shared/viewPresets'
 import { HttpError, badRequest, forbidden } from '../util/errors'
 import type { BoardSummary, Role } from '../../shared/types'
 import {
@@ -836,7 +839,19 @@ export function createApp(ctx: Ctx) {
       if (theme === undefined) throw badRequest('theme must be text')
       board = await setBoardTheme(ctx, actor, boardId, theme, { backgroundInRequest: background })
     }
-    const hasCore = ['title', 'description', 'visibility', 'color', 'miroUrl', 'isTemplate'].some((key) => key in body)
+    const hasCore = ['title', 'description', 'visibility', 'color', 'miroUrl', 'isTemplate', 'defaultView', 'viewPreset'].some((key) => key in body)
+    let defaultView: BoardSummary['defaultView'] | undefined = undefined
+    if ('defaultView' in body) {
+      if (body.defaultView === null || body.defaultView === '') defaultView = null
+      else if (isBoardDefaultView(body.defaultView)) defaultView = body.defaultView
+      else throw badRequest('defaultView must be board, table, timeline, gantt, calendar, or null')
+    }
+    let viewPreset: BoardSummary['viewPreset'] | undefined = undefined
+    if ('viewPreset' in body) {
+      if (body.viewPreset === null || body.viewPreset === '') viewPreset = null
+      else if (isBoardViewPreset(body.viewPreset)) viewPreset = body.viewPreset
+      else throw badRequest('viewPreset must be trello, asana, monday, or null')
+    }
     board = hasCore
       ? updateBoard(ctx, actor, boardId, {
           title: strField(body, 'title', 200),
@@ -845,6 +860,8 @@ export function createApp(ctx: Ctx) {
           color: strField(body, 'color', 20),
           miroUrl: nullableStr(body, 'miroUrl', 2000),
           isTemplate: boolField(body, 'isTemplate'),
+          defaultView,
+          viewPreset,
         })
       : (board ?? boardSummary(ctx, actor.member, boardId))
     if (background) {
@@ -1493,6 +1510,175 @@ export function createApp(ctx: Ctx) {
     })
     return c.json(result, 201)
   })
+
+  // Custom fields CRUD & card values
+  app.get('/api/boards/:id/custom-fields', (c) => {
+    const actor = requireActor(c)
+    return c.json({ fields: listCustomFields(ctx, actor.member, c.req.param('id')) })
+  })
+  app.post('/api/boards/:id/custom-fields', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const name = strField(body, 'name', 120)
+    if (!name) throw badRequest('Custom field name is required')
+    const fieldType = body.fieldType
+    if (!isCustomFieldType(fieldType)) throw badRequest('Invalid custom field type')
+    const options = stringList(body, 'options') ?? []
+    const position = typeof body.position === 'number' && Number.isFinite(body.position) ? body.position : undefined
+    return c.json(createCustomField(ctx, actor, c.req.param('id'), { name, fieldType, options, position }), 201)
+  })
+  app.patch('/api/custom-fields/:id', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const fieldType = 'fieldType' in body ? body.fieldType : undefined
+    if (fieldType !== undefined && !isCustomFieldType(fieldType)) throw badRequest('Invalid custom field type')
+    const position = typeof body.position === 'number' && Number.isFinite(body.position) ? body.position : undefined
+    return c.json(
+      updateCustomField(ctx, actor, c.req.param('id'), {
+        name: strField(body, 'name', 120),
+        fieldType,
+        options: 'options' in body ? (stringList(body, 'options') ?? []) : undefined,
+        position,
+      }),
+    )
+  })
+  app.delete('/api/custom-fields/:id', (c) => {
+    const actor = requireActor(c)
+    deleteCustomField(ctx, actor, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+  app.put('/api/cards/:id/custom-fields/:fieldId', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c)
+    const customValues = setCardCustomValue(ctx, actor, c.req.param('id'), c.req.param('fieldId'), body.value)
+    return c.json({ customValues })
+  })
+
+  // Multi-source competitor importers (v2)
+  async function resolveImportBundleFromRequest(
+    c: Context<AppEnv>,
+    opts: { downloadAttachments: boolean },
+  ): Promise<{ bundle: WaypointImportBundle; options: Record<string, unknown> }> {
+    const ct = c.req.header('content-type') ?? ''
+    if (ct.includes('multipart/form-data')) {
+      const form = await c.req.parseBody({ all: false })
+      const file = form.file
+      if (!(file instanceof File)) throw badRequest('Choose a file to import')
+      const maxBytes = Math.max(30, ctx.config.maxUploadMb) * 1024 * 1024
+      if (file.size > maxBytes) throw badRequest('Import file exceeds the maximum allowed size')
+      const filename = file.name || 'import'
+      const sourceRaw = typeof form.source === 'string' ? form.source.trim().toLowerCase() : ''
+      let options: Record<string, unknown> = {}
+      if (typeof form.options === 'string' && form.options.trim()) {
+        try {
+          const parsed = JSON.parse(form.options) as unknown
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) options = parsed as Record<string, unknown>
+        } catch {
+          throw badRequest('Invalid import options JSON')
+        }
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const isXlsx = filename.toLowerCase().endsWith('.xlsx') || (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b)
+      const content: unknown = isXlsx ? bytes : new TextDecoder('utf-8').decode(bytes)
+      const adapter = isImportSourceKind(sourceRaw) ? getAdapter(sourceRaw) : detectAdapter({ filename, mimeType: file.type, content })
+      if (!adapter) throw badRequest('Could not recognize this import file format. Choose Trello JSON, Asana CSV, or Monday CSV/XLSX.')
+      return { bundle: adapter.normalize(content, { filename, mode: 'file' }), options }
+    }
+
+    const body = await readJson(c, 30_000_000)
+    const mode = body.mode === 'api_token' ? 'api_token' : 'file'
+    const sourceRaw = typeof body.source === 'string' ? body.source.trim().toLowerCase() : ''
+    if (mode === 'api_token') {
+      const source = sourceRaw || 'trello'
+      if (source !== 'trello') throw badRequest('API token import is currently supported for Trello')
+      const apiKey = typeof body.apiKey === 'string' ? body.apiKey : ''
+      const apiToken = typeof body.apiToken === 'string' ? body.apiToken : ''
+      const boardIds = stringList(body, 'boardIds') ?? []
+      const bundle = await trelloAdapter.fetch!({
+        apiKey,
+        apiToken,
+        boardIds,
+        downloadAttachments: opts.downloadAttachments && body.downloadAttachments !== false,
+        maxUploadMb: ctx.config.maxUploadMb,
+      })
+      return { bundle, options: body }
+    }
+
+    const filename = typeof body.filename === 'string' ? body.filename : undefined
+    let content: unknown = body.content
+    if (typeof body.contentBase64 === 'string' && body.contentBase64) {
+      content = new Uint8Array(Buffer.from(body.contentBase64, 'base64'))
+    }
+    if (content === undefined) throw badRequest('Provide import file content')
+    const adapter = isImportSourceKind(sourceRaw) ? getAdapter(sourceRaw) : detectAdapter({ filename, content })
+    if (!adapter) throw badRequest('Could not recognize this import file format. Choose Trello JSON, Asana CSV, or Monday CSV/XLSX.')
+    return { bundle: adapter.normalize(content, { filename, mode: 'file' }), options: body }
+  }
+
+  app.post('/api/import/trello/boards', async (c) => {
+    requireActor(c)
+    const body = await readJson(c)
+    const apiKey = typeof body.apiKey === 'string' ? body.apiKey : ''
+    const apiToken = typeof body.apiToken === 'string' ? body.apiToken : ''
+    const boards = await trelloAdapter.listSources!({ apiKey, apiToken })
+    return c.json({ boards })
+  })
+
+  app.post('/api/import/v2/preview', async (c) => {
+    const actor = requireActor(c)
+    const { bundle } = await resolveImportBundleFromRequest(c, { downloadAttachments: false })
+    return c.json(previewBundle(ctx, actor, bundle))
+  })
+
+  app.post('/api/import/v2/commit', async (c) => {
+    const actor = requireActor(c)
+    const { bundle, options } = await resolveImportBundleFromRequest(c, { downloadAttachments: true })
+    const memberMap: Record<string, string> = {}
+    if (options.members && typeof options.members === 'object' && !Array.isArray(options.members)) {
+      for (const [key, value] of Object.entries(options.members as Record<string, unknown>)) {
+        if (typeof value === 'string') memberMap[key] = value.slice(0, 80)
+      }
+    }
+    const boardTitles: Record<string, string> = {}
+    if (options.boardTitles && typeof options.boardTitles === 'object' && !Array.isArray(options.boardTitles)) {
+      for (const [key, value] of Object.entries(options.boardTitles as Record<string, unknown>)) {
+        if (typeof value === 'string') boardTitles[key] = value.slice(0, 200)
+      }
+    }
+    const visibility = options.visibility === 'private' || options.visibility === 'workspace' ? options.visibility : undefined
+    const defaultView =
+      options.defaultView === null
+        ? null
+        : isBoardDefaultView(options.defaultView)
+          ? options.defaultView
+          : undefined
+    const viewPreset =
+      options.viewPreset === null
+        ? null
+        : isBoardViewPreset(options.viewPreset)
+          ? options.viewPreset
+          : undefined
+    const result = await commitBundle(ctx, actor, bundle, {
+      title: typeof options.title === 'string' ? options.title : undefined,
+      boardTitles: Object.keys(boardTitles).length ? boardTitles : undefined,
+      visibility,
+      defaultView,
+      viewPreset,
+      members: Object.keys(memberMap).length ? memberMap : undefined,
+    })
+    return c.json(result, 201)
+  })
+
+  app.get('/api/import/jobs', (c) => {
+    const actor = requireActor(c)
+    return c.json({ jobs: listImportJobs(ctx, actor) })
+  })
+
+  app.post('/api/import/jobs/:id/undo', async (c) => {
+    const actor = requireActor(c)
+    return c.json(await undoImportJob(ctx, actor, c.req.param('id')))
+  })
+
 
   app.post('/api/cards/:id/relations', async (c) => {
     const actor = requireActor(c)

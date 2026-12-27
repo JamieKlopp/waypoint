@@ -60,6 +60,9 @@ export interface BoardRow {
   embed_token?: string | null
   theme?: string | null
   thumbnail_key?: string | null
+  default_view?: string | null
+  view_preset?: string | null
+  import_job_id?: string | null
 }
 
 export interface ListRow {
@@ -172,4 +175,34 @@ export interface CommentRow {
 export interface Actor {
   member: MemberRow
   clientId: string | null
+}
+
+export interface CustomFieldDefRow {
+  id: string
+  board_id: string
+  name: string
+  field_type: 'text' | 'number' | 'date' | 'checkbox' | 'select' | 'multi_select' | 'people' | 'url'
+  options_json: string
+  position: number
+  source_id: string | null
+  created_at: string
+}
+
+export interface CardCustomValueRow {
+  card_id: string
+  field_id: string
+  value_json: string
+}
+
+export interface ImportJobRow {
+  id: string
+  workspace_id: string
+  source_kind: string
+  mode: string
+  status: 'staged' | 'previewed' | 'committing' | 'done' | 'failed' | 'rolled_back'
+  created_ids_json: string
+  warnings_json: string
+  created_by: string | null
+  created_at: string
+  finished_at: string | null
 }

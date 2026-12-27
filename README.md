@@ -123,7 +123,6 @@ These internal endpoints accept only direct loopback requests.
 - Near-one-click competitor migration (Trello, Asana, Monday.com)
 - Enterprise identity: Multi-factor authentication (MFA) and native SAML 2.0 / OIDC SSO (not yet shipped; header auth behind a trusted reverse proxy is available today)
 - Tamper-evident immutable audit logging and self-serve email invites / password reset
-- In-app auto-build feature request pipeline
 
 ## Mobile apps
 

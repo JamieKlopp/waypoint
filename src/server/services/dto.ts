@@ -1,6 +1,7 @@
 import { isLinkedThumbnailKey, linkedThumbnailUrl } from './boardThumbnails'
 import type { Ctx } from '../context'
-import type { Attachment, BoardSummary, CardSummary, List, ListStat } from '../../shared/types'
+import type { Attachment, BoardDefaultView, BoardSummary, BoardViewPreset, CardSummary, CustomFieldValue, List, ListStat } from '../../shared/types'
+import { isBoardDefaultView, isBoardViewPreset } from '../../shared/viewPresets'
 import { stageForListTitle } from '../../shared/stages'
 import { boardTheme } from '../../shared/palette'
 import { backgroundThemeTokensFor, thumbnailThemeTokensFor } from './thumbnailTheme'
@@ -112,6 +113,20 @@ export function buildCardSummaries(ctx: Ctx, cards: CardRow[]): CardSummary[] {
     ))
       covers.set(a.id, a)
   }
+  const customValuesByCard = new Map<string, Record<string, CustomFieldValue>>()
+  for (const r of db.all<{ card_id: string; field_id: string; value_json: string }>(
+    'SELECT card_id, field_id, value_json FROM card_custom_values WHERE card_id IN (' + IN_IDS + ')',
+    [ids],
+  )) {
+    const rec = customValuesByCard.get(r.card_id) ?? {}
+    try {
+      rec[r.field_id] = JSON.parse(r.value_json) as CustomFieldValue
+    } catch {
+      rec[r.field_id] = r.value_json
+    }
+    customValuesByCard.set(r.card_id, rec)
+  }
+
   return cards.map((c) => {
     const cover = c.cover_attachment_id ? covers.get(c.cover_attachment_id) : undefined
     const coverOk = cover && cover.kind === 'file' && cover.storage_key && isImageMime(cover.mime_type)
@@ -144,6 +159,7 @@ export function buildCardSummaries(ctx: Ctx, cards: CardRow[]): CardSummary[] {
       percentComplete: Math.max(0, Math.min(100, Math.round(c.percent_complete ?? 0))),
       isMilestone: !!c.is_milestone,
       timelineOrder: c.timeline_order ?? null,
+      customValues: customValuesByCard.get(c.id) ?? {},
       archivedAt: c.archived_at,
       createdAt: c.created_at,
       updatedAt: c.updated_at,
@@ -242,6 +258,9 @@ export function buildBoardSummaries(ctx: Ctx, member: MemberRow, boards: BoardRo
       theme: boardTheme(b.theme),
       thumbnailThemeTokens: thumbnailThemeTokensFor(b.thumbnail_key),
       backgroundThemeTokens: backgroundThemeTokensFor(b.background_key),
+      defaultView: isBoardDefaultView(b.default_view) ? (b.default_view as BoardDefaultView) : null,
+      viewPreset: isBoardViewPreset(b.view_preset) ? (b.view_preset as BoardViewPreset) : null,
+      importJobId: b.import_job_id ?? null,
     }
   })
 }

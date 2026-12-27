@@ -518,6 +518,46 @@ const MIGRATIONS: string[] = [
     updated_by TEXT REFERENCES members(id) ON DELETE SET NULL
   );
   `,
+  `
+  -- Phase 1 competitor importers: custom fields, import jobs, and board view presets (migration 18).
+  CREATE TABLE custom_field_defs (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    field_type TEXT NOT NULL CHECK (field_type IN ('text','number','date','checkbox','select','multi_select','people','url')),
+    options_json TEXT NOT NULL DEFAULT '[]',
+    position REAL NOT NULL DEFAULT 0,
+    source_id TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX custom_field_defs_board ON custom_field_defs(board_id, position);
+
+  CREATE TABLE card_custom_values (
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    field_id TEXT NOT NULL REFERENCES custom_field_defs(id) ON DELETE CASCADE,
+    value_json TEXT NOT NULL,
+    PRIMARY KEY (card_id, field_id)
+  );
+  CREATE INDEX card_custom_values_field ON card_custom_values(field_id);
+
+  CREATE TABLE import_jobs (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    source_kind TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('staged','previewed','committing','done','failed','rolled_back')),
+    created_ids_json TEXT NOT NULL DEFAULT '{}',
+    warnings_json TEXT NOT NULL DEFAULT '[]',
+    created_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    finished_at TEXT
+  );
+  CREATE INDEX import_jobs_ws ON import_jobs(workspace_id, created_at DESC);
+
+  ALTER TABLE boards ADD COLUMN default_view TEXT;
+  ALTER TABLE boards ADD COLUMN view_preset TEXT;
+  ALTER TABLE boards ADD COLUMN import_job_id TEXT;
+  `,
 ]
 
 /** Migrations (0-based index) that rebuild tables and must run with foreign keys switched off. */

@@ -21,6 +21,7 @@ import { MiroEmbedSection } from './embedAdmin'
 import { ScheduleView } from './schedule'
 import { TableView } from './table'
 import { boardPath, go } from './route'
+import { viewPresetLabels } from '../shared/viewPresets'
 import { memberName, useStore } from './store'
 import { Avatar, Dialog, memberById, Menu, MENU_OPEN_EVENT, MenuItem, messageOf } from './ui'
 
@@ -463,6 +464,14 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
     }
     }
 
+  const redirectedBoards = useRef<Set<string>>(new Set())
+  const preset = viewPresetLabels(board.viewPreset)
+  useEffect(() => {
+    if (view === 'board' && board.defaultView && board.defaultView !== 'board' && !redirectedBoards.current.has(board.id)) {
+      redirectedBoards.current.add(board.id)
+      go(boardPath(board.id, '/' + board.defaultView))
+    }
+  }, [board.id, board.defaultView, view])
   const draggingCard = drag?.kind === 'card' ? current.cards.find((card) => card.id === drag.id) : null
   const miro = parseMiroUrl(board.miroUrl)
   const queryCard = new URLSearchParams(location.search).get('card')
@@ -625,7 +634,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
       ) : (
         <div className="board-scroll">
           {renderLists()}
-          {board.canEdit && !board.archivedAt && <AddList boardId={board.id} />}
+          {board.canEdit && !board.archivedAt && <AddList boardId={board.id} label={preset.addList} />}
         </div>
       )}
       {sheetId && view !== 'archive' && view !== 'activity' && (
@@ -657,6 +666,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
           cards={openCards(list.id).filter(visibleCard)}
           drag={drag}
           selected={selected}
+          addCardLabel={preset.addCard}
           canEdit={board.canEdit && !board.archivedAt}
           filtering={filtering}
           compose={composeFor === list.id}
@@ -856,6 +866,7 @@ function ListColumn(props: {
   filtering: boolean
   compose: boolean
   onCompose: (open: boolean) => void
+  addCardLabel?: string
   onSelect: (id: string) => void
   onOpen: (id: string) => void
   onCardPointer: (event: React.PointerEvent, card: CardSummary, grip: boolean) => void
@@ -1020,7 +1031,7 @@ function ListColumn(props: {
             />
           ) : (
             <button type="button" className="text-btn" onClick={() => props.onCompose(true)}>
-              Add a card
+              {props.addCardLabel ?? 'Add a card'}
             </button>
           )}
         </div>
@@ -1237,7 +1248,7 @@ function Composer({ listId, onDone }: { listId: string; onDone: () => void }) {
   )
 }
 
-function AddList({ boardId }: { boardId: string }) {
+function AddList({ boardId, label = 'Add a list' }: { boardId: string; label?: string }) {
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
   const loadBoard = useStore((s) => s.loadBoard)
@@ -1245,7 +1256,7 @@ function AddList({ boardId }: { boardId: string }) {
   if (!open) {
     return (
       <button type="button" className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>
-        Add a list
+        {label}
       </button>
     )
   }

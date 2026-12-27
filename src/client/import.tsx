@@ -1,51 +1,126 @@
-import { useState } from 'react'
-import type { ImportPreview, ImportResult, Visibility } from '../shared/types'
+import { useEffect, useState } from 'react'
+import type {
+  BoardDefaultView,
+  BoardViewPreset,
+  ImportJobSummary,
+  ImportSourceKind,
+  ImportSourceSummary,
+  ImportV2Preview,
+  ImportV2Result,
+  Visibility,
+} from '../shared/types'
+import { BOARD_DEFAULT_VIEWS, BOARD_VIEW_PRESETS, viewPresetLabels } from '../shared/viewPresets'
 import { api } from './api'
 import { boardPath, go } from './route'
 import { useStore } from './store'
 import { messageOf } from './ui'
 
+type HubMode = 'trello_json' | 'trello_api' | 'asana_csv' | 'monday_file'
+
+const SOURCE_TABS: Array<{ id: HubMode; label: string; accept?: string; hint: string }> = [
+  {
+    id: 'trello_json',
+    label: 'Trello JSON',
+    accept: 'application/json,.json',
+    hint: 'Upload a Trello board JSON export: lists, cards, checklists, comments, labels, custom fields, and attachment links.',
+  },
+  {
+    id: 'trello_api',
+    label: 'Trello API (Multi-board)',
+    hint: 'Connect temporarily with your Trello API key and token to select multiple boards and download uploaded attachments. Credentials are never stored or logged.',
+  },
+  {
+    id: 'asana_csv',
+    label: 'Asana CSV',
+    accept: '.csv,text/csv',
+    hint: 'Upload an Asana project CSV export: sections, tasks, subtasks, assignees, dates, tags, dependencies, and custom fields.',
+  },
+  {
+    id: 'monday_file',
+    label: 'Monday.com CSV / XLSX',
+    accept: '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    hint: 'Upload a Monday.com CSV or Excel (.xlsx) export: groups, items, subitems, people, dates/timeline, status, dependencies, updates, and custom columns.',
+  },
+]
+
+function sourceKindFor(mode: HubMode): ImportSourceKind {
+  if (mode === 'asana_csv') return 'asana'
+  if (mode === 'monday_file') return 'monday'
+  return 'trello'
+}
+
 export function ImportPage() {
   const members = useStore((s) => s.session?.members ?? [])
   const admin = useStore((s) => s.session?.me?.role === 'admin')
-  const [preview, setPreview] = useState<ImportPreview | null>(null)
-  const [raw, setRaw] = useState<unknown>(null)
+
+  const [tab, setTab] = useState<HubMode>('trello_json')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+
+  // Trello API transient credentials (kept in component memory only; never persisted)
+  const [apiKey, setApiKey] = useState('')
+  const [apiToken, setApiToken] = useState('')
+  const [trelloBoards, setTrelloBoards] = useState<ImportSourceSummary[]>([])
+  const [selectedBoardIds, setSelectedBoardIds] = useState<string[]>([])
+  const [downloadAttachments, setDownloadAttachments] = useState(true)
+  const [loadingBoards, setLoadingBoards] = useState(false)
+
+  // Preview & commit options
+  const [preview, setPreview] = useState<ImportV2Preview | null>(null)
   const [title, setTitle] = useState('')
   const [visibility, setVisibility] = useState<Visibility>('workspace')
-  const [map, setMap] = useState<Record<string, string>>({})
-  const [error, setError] = useState('')
-  const [result, setResult] = useState<ImportResult | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [viewPreset, setViewPreset] = useState<BoardViewPreset | ''>('')
+  const [defaultView, setDefaultView] = useState<BoardDefaultView | ''>('')
+  const [memberMap, setMemberMap] = useState<Record<string, string>>({})
 
-  async function readFile(file: File) {
-    setError('')
-    setResult(null)
-    setPreview(null)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState<ImportV2Result | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [jobs, setJobs] = useState<ImportJobSummary[]>([])
+  const [undoingId, setUndoingId] = useState<string | null>(null)
+
+  async function refreshJobs() {
     try {
-      const parsed = JSON.parse(await file.text()) as unknown
-      const next = await api<ImportPreview>('api/import/preview', { method: 'POST', body: JSON.stringify(parsed) })
-      setRaw(parsed)
-      setPreview(next)
-      setTitle(next.boardName)
-      setVisibility(next.suggestedVisibility)
-      const initial: Record<string, string> = {}
-      for (const person of next.members) initial[person.sourceId] = person.suggestedMemberId ?? 'create'
-      setMap(initial)
-    } catch (err) {
-      setError(messageOf(err))
+      const data = await api<{ jobs: ImportJobSummary[] }>('api/import/jobs')
+      setJobs(data.jobs)
+    } catch {
+      /* ignore */
     }
   }
 
-  async function commit() {
-    if (!raw || !preview) return
-    setBusy(true)
+  useEffect(() => {
+    void refreshJobs()
+  }, [])
+
+  function resetPreview() {
+    setPreview(null)
+    setResult(null)
     setError('')
+  }
+
+  function applyPreview(next: ImportV2Preview) {
+    setPreview(next)
+    const first = next.boards[0]
+    setTitle(first?.boardName ?? '')
+    setVisibility(first?.suggestedVisibility ?? 'workspace')
+    setViewPreset(first?.viewPreset ?? '')
+    setDefaultView(first?.defaultView ?? '')
+    const initial: Record<string, string> = {}
+    for (const person of next.members) {
+      initial[person.sourceId] = person.suggestedMemberId ?? (admin ? 'create' : 'skip')
+    }
+    setMemberMap(initial)
+  }
+
+  async function handleFileSelect(file: File) {
+    resetPreview()
+    setSelectedFile(file)
+    setBusy(true)
     try {
-      const created = await api<ImportResult>('api/import', {
-        method: 'POST',
-        body: JSON.stringify({ export: raw, title, visibility, members: map }),
-      })
-      setResult(created)
+      const form = new FormData()
+      form.append('source', sourceKindFor(tab))
+      form.append('file', file)
+      const next = await api<ImportV2Preview>('api/import/v2/preview', { method: 'POST', body: form })
+      applyPreview(next)
     } catch (err) {
       setError(messageOf(err))
     } finally {
@@ -53,86 +128,383 @@ export function ImportPage() {
     }
   }
 
+  async function loadTrelloBoards() {
+    setError('')
+    setLoadingBoards(true)
+    try {
+      const data = await api<{ boards: ImportSourceSummary[] }>('api/import/trello/boards', {
+        method: 'POST',
+        body: JSON.stringify({ apiKey, apiToken }),
+      })
+      setTrelloBoards(data.boards)
+      setSelectedBoardIds(data.boards.filter((b) => !b.closed).slice(0, 5).map((b) => b.id))
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setLoadingBoards(false)
+    }
+  }
+
+  async function previewTrelloApi() {
+    if (!selectedBoardIds.length) {
+      setError('Select at least one Trello board to preview.')
+      return
+    }
+    resetPreview()
+    setBusy(true)
+    try {
+      const next = await api<ImportV2Preview>('api/import/v2/preview', {
+        method: 'POST',
+        body: JSON.stringify({
+          source: 'trello',
+          mode: 'api_token',
+          apiKey,
+          apiToken,
+          boardIds: selectedBoardIds,
+        }),
+      })
+      applyPreview(next)
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function commit() {
+    if (!preview) return
+    setBusy(true)
+    setError('')
+    try {
+      const opts = {
+        title: preview.boards.length === 1 ? title : undefined,
+        visibility,
+        viewPreset: viewPreset || null,
+        defaultView: defaultView || null,
+        members: memberMap,
+      }
+      let created: ImportV2Result
+      if (tab === 'trello_api') {
+        created = await api<ImportV2Result>('api/import/v2/commit', {
+          method: 'POST',
+          body: JSON.stringify({
+            source: 'trello',
+            mode: 'api_token',
+            apiKey,
+            apiToken,
+            boardIds: selectedBoardIds,
+            downloadAttachments,
+            ...opts,
+          }),
+        })
+      } else {
+        if (!selectedFile) return
+        const form = new FormData()
+        form.append('source', sourceKindFor(tab))
+        form.append('file', selectedFile)
+        form.append('options', JSON.stringify(opts))
+        created = await api<ImportV2Result>('api/import/v2/commit', { method: 'POST', body: form })
+      }
+      setResult(created)
+      void refreshJobs()
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function undoJob(jobId: string) {
+    setUndoingId(jobId)
+    setError('')
+    try {
+      await api('api/import/jobs/' + encodeURIComponent(jobId) + '/undo', { method: 'POST' })
+      if (result?.jobId === jobId) setResult(null)
+      await refreshJobs()
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setUndoingId(null)
+    }
+  }
+
+  const activeTab = SOURCE_TABS.find((t) => t.id === tab)!
+
   return (
     <div className="import-page">
-      <h1 className="board-title">Import a board</h1>
+      <h1 className="board-title">Import Hub</h1>
       <p className="muted">
-        Bring in a JSON board export: lists, cards, checklists, comments, due dates, labels, and attachment links.
-        File bytes are not in the export, so those attachments stay as links and covers are not rebuilt.
+        Migrate boards, tasks, dependencies, checklists, comments, and custom fields from Trello, Asana, or Monday.com.
       </p>
-      {!admin && <p className="banner">A workspace admin should run the import so new people can be created.</p>}
-      <label className="ghost" style={{ display: 'inline-block', width: 'fit-content' }}>
-        Choose a JSON file
-        <input
-          hidden
-          type="file"
-          accept="application/json,.json"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) void readFile(file)
-          }}
-        />
-      </label>
-      {error && <p className="banner bad">{error}</p>}
+
+      <div className="view-switch" role="tablist" aria-label="Import source" style={{ marginBottom: 14 }}>
+        {SOURCE_TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-current={tab === item.id ? 'page' : undefined}
+            onClick={() => {
+              setTab(item.id)
+              setSelectedFile(null)
+              resetPreview()
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <p className="muted">{activeTab.hint}</p>
+      {!admin && (
+        <p className="banner">
+          Only a workspace admin can create new member profiles during import. Map imported people to existing members or choose Skip.
+        </p>
+      )}
+
+      {tab === 'trello_api' ? (
+        <div className="stack" style={{ marginTop: 12, maxWidth: 640 }}>
+          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+            <label className="field" style={{ flex: 1, minWidth: 200 }}>
+              <span className="field-label">Trello API Key</span>
+              <input value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="32-char API key" autoComplete="off" />
+            </label>
+            <label className="field" style={{ flex: 1, minWidth: 200 }}>
+              <span className="field-label">Trello API Token</span>
+              <input
+                type="password"
+                value={apiToken}
+                onChange={(e) => setApiToken(e.target.value)}
+                placeholder="Personal token (never saved)"
+                autoComplete="off"
+              />
+            </label>
+          </div>
+          <div className="row" style={{ gap: 10 }}>
+            <button type="button" className="ghost" disabled={loadingBoards || !apiKey || !apiToken} onClick={() => void loadTrelloBoards()}>
+              {loadingBoards ? 'Loading boards…' : 'Load Trello boards'}
+            </button>
+          </div>
+          {trelloBoards.length > 0 && (
+            <div className="stack" style={{ marginTop: 8 }}>
+              <span className="field-label">Select boards to import ({selectedBoardIds.length} selected)</span>
+              <div className="stack" style={{ maxHeight: 220, overflowY: 'auto', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8 }}>
+                {trelloBoards.map((b) => {
+                  const checked = selectedBoardIds.includes(b.id)
+                  return (
+                    <label key={b.id} className="row" style={{ gap: 8, alignItems: 'center' }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setSelectedBoardIds((prev) =>
+                            e.target.checked ? [...prev, b.id] : prev.filter((id) => id !== b.id),
+                          )
+                        }
+                      />
+                      <span>
+                        {b.name} {b.closed ? <em className="muted">(archived)</em> : null}
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+              <label className="row" style={{ gap: 8, alignItems: 'center' }}>
+                <input
+                  type="checkbox"
+                  checked={downloadAttachments}
+                  onChange={(e) => setDownloadAttachments(e.target.checked)}
+                />
+                <span>Download uploaded attachment bytes into Woodstack storage</span>
+              </label>
+              <div>
+                <button type="button" className="primary" disabled={busy || selectedBoardIds.length === 0} onClick={() => void previewTrelloApi()}>
+                  {busy ? 'Loading preview…' : 'Preview selected boards'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <label className="ghost" style={{ display: 'inline-block', width: 'fit-content', marginTop: 8 }}>
+          {busy ? 'Analyzing file…' : selectedFile ? 'Choose another file (' + selectedFile.name + ')' : 'Choose ' + activeTab.label + ' file'}
+          <input
+            hidden
+            type="file"
+            accept={activeTab.accept}
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void handleFileSelect(file)
+            }}
+          />
+        </label>
+      )}
+
+      {error && <p className="banner bad" style={{ marginTop: 12 }}>{error}</p>}
+
       {preview && !result && (
         <div className="stack" style={{ marginTop: 16 }}>
           <p>
-            {preview.lists} lists, {preview.cards} cards, {preview.checklists} checklists, {preview.comments} comments, {preview.attachments} attachments, {preview.labels} labels.
-            {preview.archivedLists + preview.archivedCards > 0 ? ` ${preview.archivedCards} cards and ${preview.archivedLists} lists are archived.` : ''}
+            <strong>Preview:</strong> {preview.totals.boards} board{preview.totals.boards === 1 ? '' : 's'}, {preview.totals.lists} lists/sections/groups,{' '}
+            {preview.totals.cards} cards/items
+            {preview.totals.subtasks > 0 ? ' (' + preview.totals.subtasks + ' subtasks)' : ''}, {preview.totals.checklists} checklists,{' '}
+            {preview.totals.comments} comments, {preview.totals.attachments} attachments, {preview.totals.labels} labels
+            {preview.totals.dependencies > 0 ? ', ' + preview.totals.dependencies + ' dependencies' : ''}
+            {preview.totals.customFields > 0 ? ', ' + preview.totals.customFields + ' custom fields' : ''}.
           </p>
-          {preview.previouslyImported && (
-            <p className="banner">This export was imported before as “{preview.previouslyImported.title}”. Importing again creates another copy.</p>
-          )}
-          {preview.warnings.map((warning) => (
-            <p key={warning} className="banner">{warning}</p>
+
+          {preview.boards.map((b, i) => (
+            <div key={b.sourceId ?? i} className="muted" style={{ fontSize: 13 }}>
+              • <strong>{b.boardName}</strong>: {b.lists} lists, {b.cards} cards
+              {b.customFields.length > 0 ? ' · Custom fields: ' + b.customFields.map((f) => f.name + ' (' + f.fieldType + ')').join(', ') : ''}
+              {b.previouslyImported ? ' · Previously imported as “' + b.previouslyImported.title + '”' : ''}
+            </div>
           ))}
-          <label className="field">
-            <span className="field-label">Board title</span>
-            <input value={title} onChange={(event) => setTitle(event.target.value)} />
-          </label>
-          <label className="field">
-            <span className="field-label">Visibility</span>
-            <select value={visibility} onChange={(event) => setVisibility(event.target.value as Visibility)}>
-              <option value="workspace">Everyone in the workspace</option>
-              <option value="private">Only people on the board</option>
-            </select>
-          </label>
+
+          {preview.unmappedFields.length > 0 && (
+            <p className="banner">Unmapped fields: {preview.unmappedFields.join(', ')}</p>
+          )}
+          {preview.warnings.map((warning, idx) => (
+            <p key={idx} className="banner">{warning}</p>
+          ))}
+
+          {preview.boards.length === 1 && (
+            <label className="field">
+              <span className="field-label">Board title</span>
+              <input value={title} onChange={(event) => setTitle(event.target.value)} />
+            </label>
+          )}
+
+          <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+            <label className="field" style={{ minWidth: 180 }}>
+              <span className="field-label">Visibility</span>
+              <select value={visibility} onChange={(event) => setVisibility(event.target.value as Visibility)}>
+                <option value="workspace">Workspace</option>
+                <option value="private">Private</option>
+              </select>
+            </label>
+
+            <label className="field" style={{ minWidth: 220 }}>
+              <span className="field-label">Familiar view preset</span>
+              <select value={viewPreset} onChange={(e) => {
+                const next = e.target.value as BoardViewPreset | ''
+                setViewPreset(next)
+                if (next) setDefaultView(viewPresetLabels(next).defaultView)
+              }}>
+                <option value="">Woodstack Default (Lists & Cards)</option>
+                {BOARD_VIEW_PRESETS.map((p) => (
+                  <option key={p} value={p}>{viewPresetLabels(p).label}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="field" style={{ minWidth: 180 }}>
+              <span className="field-label">Default landing view</span>
+              <select value={defaultView} onChange={(e) => setDefaultView(e.target.value as BoardDefaultView | '')}>
+                <option value="">Board (Kanban)</option>
+                {BOARD_DEFAULT_VIEWS.map((v) => (
+                  <option key={v} value={v}>{v.charAt(0).toUpperCase() + v.slice(1)}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+
           {preview.members.length > 0 && (
             <div className="stack">
-              <strong>People in the export</strong>
+              <h3>People</h3>
               {preview.members.map((person) => (
-                <label key={person.sourceId} className="split">
-                  <span>{person.fullName || person.username}</span>
+                <div key={person.sourceId} className="split">
+                  <span>
+                    {person.fullName} <span className="muted">@{person.username}{person.email ? ' · ' + person.email : ''}</span>
+                  </span>
                   <select
-                    aria-label={`Map ${person.fullName || person.username}`}
-                    value={map[person.sourceId] ?? 'create'}
-                    onChange={(event) => setMap({ ...map, [person.sourceId]: event.target.value })}
+                    aria-label={'Map ' + person.fullName}
+                    value={memberMap[person.sourceId] ?? (admin ? 'create' : 'skip')}
+                    onChange={(event) => setMemberMap({ ...memberMap, [person.sourceId]: event.target.value })}
                   >
-                    <option value="create">Create @{person.username || 'member'}</option>
-                    <option value="skip">Skip</option>
-                    {members.filter((member) => !member.deactivated).map((member) => (
-                      <option key={member.id} value={member.id}>{member.displayName}</option>
+                    <option value="create" disabled={!admin}>Create new profile{!admin ? ' (admin only)' : ''}</option>
+                    <option value="skip">Leave unassigned</option>
+                    {members.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.displayName} (@{member.username})
+                      </option>
                     ))}
                   </select>
-                </label>
+                </div>
               ))}
             </div>
           )}
-          <button type="button" className="primary" disabled={busy || !title.trim()} onClick={() => void commit()}>
-            {busy ? 'Importing…' : 'Import board'}
-          </button>
+
+          <div className="row" style={{ gap: 10 }}>
+            <button type="button" className="primary" disabled={busy} onClick={() => void commit()}>
+              {busy ? 'Importing…' : 'Import ' + (preview.boards.length === 1 ? 'board' : preview.boards.length + ' boards')}
+            </button>
+          </div>
         </div>
       )}
+
       {result && (
         <div className="stack" style={{ marginTop: 16 }}>
-          <p>Imported “{result.title}” with {result.counts.cards} cards and {result.counts.lists} lists.</p>
-          {result.warnings.map((warning) => (
-            <p key={warning} className="banner">{warning}</p>
+          <p className="banner">
+            Imported {result.counts.boards} board{result.counts.boards === 1 ? '' : 's'}: {result.counts.lists} lists, {result.counts.cards} cards
+            {result.counts.subtasks > 0 ? ' (' + result.counts.subtasks + ' subtasks)' : ''}, {result.counts.comments} comments,{' '}
+            {result.counts.attachments} attachments
+            {result.counts.dependencies > 0 ? ', ' + result.counts.dependencies + ' dependencies' : ''}
+            {result.counts.customFields > 0 ? ', ' + result.counts.customFields + ' custom fields' : ''}.
+          </p>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {result.boards.map((b) => (
+              <button
+                key={b.boardId}
+                type="button"
+                className="primary"
+                onClick={() => go(boardPath(b.boardId, b.defaultView && b.defaultView !== 'board' ? '/' + b.defaultView : ''))}
+              >
+                Open “{b.title}”
+              </button>
+            ))}
+            <button
+              type="button"
+              className="ghost"
+              disabled={undoingId === result.jobId}
+              onClick={() => void undoJob(result.jobId)}
+            >
+              {undoingId === result.jobId ? 'Undoing…' : 'Undo import'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {jobs.length > 0 && (
+        <div className="stack" style={{ marginTop: 28 }}>
+          <h3>Recent imports</h3>
+          {jobs.slice(0, 10).map((job) => (
+            <div key={job.id} className="split" style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
+              <div>
+                <strong>{job.boardTitles.length ? job.boardTitles.join(', ') : job.sourceKind + ' import'}</strong>{' '}
+                <span className="muted">
+                  ({job.sourceKind} · {job.mode} · {job.status})
+                </span>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                {job.status === 'done' && job.boardIds[0] && (
+                  <button type="button" className="text-btn" onClick={() => go(boardPath(job.boardIds[0]))}>
+                    Open
+                  </button>
+                )}
+                {job.canUndo && (
+                  <button
+                    type="button"
+                    className="ghost"
+                    disabled={undoingId === job.id}
+                    onClick={() => void undoJob(job.id)}
+                  >
+                    {undoingId === job.id ? 'Undoing…' : 'Undo import'}
+                  </button>
+                )}
+              </div>
+            </div>
           ))}
-          <button type="button" className="primary" onClick={() => go(boardPath(result.boardId))}>
-            Open the board
-          </button>
         </div>
       )}
     </div>
