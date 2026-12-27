@@ -1,4 +1,13 @@
-import { brandingFile, brandingPayload, currentBranding } from '../branding'
+import { brandingFile, currentBranding } from '../branding'
+import {
+  INSTANCE_LOGO_MAX_BYTES,
+  adminBrandingState,
+  deleteInstanceLogo,
+  instanceBrandingPayload,
+  instanceLogoFile,
+  saveInstanceLogo,
+  setAdminInstanceLabel,
+} from '../instanceBranding'
 import { warmThumbnailThemes } from '../services/thumbnailTheme'
 import { createCustomTheme, deleteCustomTheme, listCustomThemes, updateCustomTheme } from '../services/customThemes'
 import { createReadStream } from 'node:fs'
@@ -239,7 +248,20 @@ export function createApp(ctx: Ctx) {
   app.get('/healthz', (c) => c.json({ ok: true, app: 'waypoint', version: ctx.config.version }))
 
   // Instance branding (app name, tagline, logos, theme pack). Public: the sign-in page needs it.
-  app.get('/api/branding', (c) => c.json(brandingPayload(), 200, { 'cache-control': 'no-cache' }))
+  app.get('/api/branding', (c) => c.json(instanceBrandingPayload(ctx), 200, { 'cache-control': 'no-cache' }))
+
+  // Enterprise logo uploaded by a workspace admin. Public so the sign-in page can show it beside Woodstack.
+  app.get('/api/branding/logo', async (c) => {
+    const logo = instanceLogoFile(ctx)
+    if (!logo) return c.text('Not found', 404)
+    const data = await fsp.readFile(logo.absolutePath)
+    return c.body(data, 200, {
+      'content-type': logo.mime,
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; sandbox",
+      'cache-control': 'no-cache',
+    })
+  })
 
   const login: MiddlewareHandler<AppEnv> = async (c) => {
     if (ctx.config.authMode !== 'password') throw badRequest('This server takes identity from the network sign-in')
@@ -505,6 +527,43 @@ export function createApp(ctx: Ctx) {
       return { boardId: (item as any).boardId, role: (item as any).role === undefined ? 'member' : roleValue((item as any).role, 'Board role') }
     })
   }
+
+  // ---- Admin Console: enterprise co-branding (installation label and enterprise logo) ----
+  const brandingAdmin = (c: Parameters<typeof requireActor>[0]) => {
+    const actor = adminActor(c)
+    if (c.get('auth')?.apiToken) throw forbidden('Sign in to Woodstack to change branding. API tokens cannot be used for this.')
+    return actor
+  }
+  app.get('/api/admin/branding', (c) => {
+    brandingAdmin(c)
+    return c.json(adminBrandingState(ctx))
+  })
+  app.patch('/api/admin/branding', async (c) => {
+    const actor = brandingAdmin(c)
+    const body = await readJson(c)
+    if (!('instanceLabel' in body)) throw badRequest('instanceLabel is required (use an empty string or null to clear)')
+    return c.json(setAdminInstanceLabel(ctx, actor, body.instanceLabel))
+  })
+  app.post('/api/admin/branding/logo', async (c) => {
+    const actor = brandingAdmin(c)
+    const declared = Number(c.req.header('content-length') || 0)
+    if (declared > INSTANCE_LOGO_MAX_BYTES + 64 * 1024) throw badRequest('Logo images must be 2 MB or smaller')
+    let form: Record<string, unknown>
+    try {
+      form = await c.req.parseBody({ all: false })
+    } catch {
+      throw badRequest('Send the logo as multipart form data')
+    }
+    const file = form.file ?? form.logo
+    if (!(file instanceof File)) throw badRequest('Choose a logo image to upload')
+    if (file.size > INSTANCE_LOGO_MAX_BYTES) throw badRequest('Logo images must be 2 MB or smaller')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    return c.json(saveInstanceLogo(ctx, actor, bytes), 201)
+  })
+  app.delete('/api/admin/branding/logo', (c) => {
+    const actor = brandingAdmin(c)
+    return c.json(deleteInstanceLogo(ctx, actor))
+  })
 
   app.get('/api/admin/users', (c) => {
     adminActor(c)
@@ -1872,7 +1931,7 @@ export function createApp(ctx: Ctx) {
   app.get('/*', async (c, next) => {
     const rel = relativePath(c.req.path, ctx.config.basePath)
     if (rel.startsWith('/api') || rel.startsWith('/files') || rel.startsWith('/embed/api') || rel === '/login' || rel === '/healthz' || rel === '/logout') return next()
-    if (rel === '/manifest.webmanifest') return manifestResponse(c)
+    if (rel === '/manifest.webmanifest') return manifestResponse(c, ctx)
     if (rel.startsWith('/branding/')) {
       let name = ''
       try {

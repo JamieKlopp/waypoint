@@ -15,11 +15,11 @@ Live updates use server-sent events.
 
 The core ships a neutral Woodstack look. A deployment can rebrand it without changing core code.
 
-1. `WOODSTACK_APP_NAME` sets the app name everywhere it appears: UI, page titles, sign-in, invites, and the web manifest.
+1. The Woodstack mark and wordmark are always shown and cannot be renamed or replaced. `WOODSTACK_INSTANCE_LABEL` adds an enterprise installation label beside them; a custom `WOODSTACK_APP_NAME` is treated as that label for backward compatibility. Workspace admins can override the label and upload an enterprise logo in Admin Console > Branding (`PATCH /api/admin/branding`, `POST`/`DELETE /api/admin/branding/logo`). See docs/BRAND.md.
 2. `WOODSTACK_APP_TAGLINE` sets the short description.
 3. `WOODSTACK_THEME_PACK` points to a JSON file. Files it references must sit in the same directory or below it, and are served at `/branding/<file>`.
 
-Environment variables override the same fields in the pack. Legacy `WAYPOINT_*` environment variable names remain supported as fallbacks.
+Environment variables override the same fields in the pack (except the core name, which is fixed). Legacy `WAYPOINT_*` environment variable names remain supported as fallbacks.
 
 The browser reads the resolved branding from `GET /api/branding` before it renders. The server injects the app name, theme color, root tokens, and pack stylesheet into `index.html`, and builds `/manifest.webmanifest` from the branding.
 

@@ -1,4 +1,4 @@
-import { getBranding } from '../shared/branding'
+import { brandTitle, getBranding } from '../shared/branding'
 const appName = () => getBranding().appName
 import { boardThemeAttr, customThemeDark, customThemeKind, customThemeStyle, resolveBoardTheme, useRootCustomTheme } from './customThemeView'
 import type { CustomTheme, ThemeTokens } from '../shared/customTheme'
@@ -59,7 +59,7 @@ export function AttachmentPage({ attachmentId }: { attachmentId: string }) {
   const theme = info ? boardThemeAttr(info.boardTheme, customTheme, boardTheme(info.boardTheme)) : 'default'
   useRootCustomTheme(customTheme)
   useEffect(() => {
-    document.title = file ? file.name + ' · ' + appName() : 'Document viewer · ' + appName()
+    document.title = file ? file.name + ' · ' + brandTitle() : 'Document viewer · ' + brandTitle()
   }, [file])
 
   const kind = file ? viewerKind(file) : 'other'

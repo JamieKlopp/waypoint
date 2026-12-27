@@ -18,7 +18,20 @@ Production-ready brand identity assets and design tokens for **Woodstack** (self
 | `icons/capacitor/` | `assets/` (source images for the iOS and Android shells) |
 | `tokens/` | `brand/tokens/` |
 
-The in-app logo (`src/client/logotype.tsx`) draws the T1 mark inline and renders the instance app name in the W1 wordmark style. An instance can replace the name, tagline, and logo through `WOODSTACK_APP_NAME`, `WOODSTACK_APP_TAGLINE`, and `WOODSTACK_THEME_PACK` (legacy `WAYPOINT_*` names still work). See ARCHITECTURE.md.
+The in-app logo (`src/client/logotype.tsx`) draws the T1 mark inline and renders the **Woodstack** wordmark in the W1 style. The Woodstack mark and wordmark are always shown in the header, on the sign-in screen, and in the page title; no setting can remove, replace, or hide them.
+
+## Enterprise installation label and logo
+
+An enterprise installation can add its own identity *beside* the Woodstack brand:
+
+- `WOODSTACK_INSTANCE_LABEL` sets the installation label (legacy `WAYPOINT_INSTANCE_LABEL` also works). Example: `WOODSTACK_INSTANCE_LABEL=Acme Engineering` renders `[T1 mark] Woodstack / Acme Engineering`.
+- For backward compatibility, a custom `WOODSTACK_APP_NAME` or `WAYPOINT_APP_NAME` (anything other than `Woodstack` or `Waypoint`) becomes the installation label when `WOODSTACK_INSTANCE_LABEL` is unset.
+- Workspace admins can set or clear the label in **Admin Console > Branding**, with a **Generate name** button for suggestions. An admin value overrides the environment; clearing it returns to the environment value. Changes apply live, without a restart.
+- Admins can upload an enterprise logo (PNG, JPEG, WebP, or GIF, up to 2 MB; SVG is not accepted). It is stored under `<data dir>/branding/` and shown beside the Woodstack brand.
+- The page title becomes `Woodstack · <installation label>` when a label is set.
+- Label and logo changes are recorded in the admin audit log.
+
+`WOODSTACK_APP_TAGLINE` and `WOODSTACK_THEME_PACK` (legacy `WAYPOINT_*` names still work) still set the tagline, colors, and extra board themes. A logo in a theme pack is shown as the enterprise logo beside Woodstack, not in place of it. See ARCHITECTURE.md.
 
 ## Directory Structure
 

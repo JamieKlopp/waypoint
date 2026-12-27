@@ -6,6 +6,7 @@ import type { Ctx } from '../context'
 import { isImageMime } from '../services/dto'
 import { escapeHtml } from '../util/text'
 import { currentBranding } from '../branding'
+import { effectiveInstanceLabel } from '../instanceBranding'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -62,11 +63,13 @@ export function renderIndex(ctx: Ctx): string | null {
   const file = path.join(ctx.config.publicDir, 'index.html')
   if (!fs.existsSync(file)) return null
   const brand = currentBranding().branding
+  const label = effectiveInstanceLabel(ctx)
+  const pageTitle = label ? 'Woodstack · ' + label : 'Woodstack'
   let html = fs
     .readFileSync(file, 'utf8')
     .replaceAll('<base href="/">', `<base href="${escapeHtml(ctx.config.basePath)}">`)
     .replaceAll('content="%%WAYPOINT_BASE%%"', `content="${escapeHtml(ctx.config.basePath)}"`)
-    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(brand.appName)}</title>`)
+    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`)
     .replace(/<meta name="theme-color" content="[^"]*" \/?>/, `<meta name="theme-color" content="${escapeHtml(brand.themeColor)}" />`)
   const head: string[] = []
   const tokens = Object.entries(brand.rootTokens)
@@ -79,11 +82,13 @@ export function renderIndex(ctx: Ctx): string | null {
 }
 
 /** Web app manifest with the instance name, tagline, and colors. */
-export function manifestResponse(c: Context): Response {
+export function manifestResponse(c: Context, ctx?: Ctx): Response {
   const brand = currentBranding().branding
+  const label = ctx ? effectiveInstanceLabel(ctx) : brand.instanceLabel
+  const manifestName = label ? 'Woodstack · ' + label : 'Woodstack'
   const manifest = {
-    name: brand.appName,
-    short_name: brand.appName,
+    name: manifestName,
+    short_name: 'Woodstack',
     description: brand.tagline,
     start_url: './',
     scope: './',

@@ -117,11 +117,14 @@ describe('Woodstack branding', () => {
   it('supports WOODSTACK_* env vars with WAYPOINT_* fallback', () => {
     try {
       const b1 = loadBranding({ WOODSTACK_APP_NAME: 'CustomWood', WAYPOINT_APP_NAME: 'OldWay' })
-      expect(b1.branding.appName).toBe('CustomWood')
+      // The core brand stays Woodstack; a custom legacy app name becomes the additive installation label.
+      expect(b1.branding.appName).toBe('Woodstack')
+      expect(b1.branding.instanceLabel).toBe('CustomWood')
       expect(loadConfig({ WOODSTACK_ENCRYPTION_KEY: 'enc-key-1', WAYPOINT_ENCRYPTION_KEY: 'old' }).encryptionKey).toBe('enc-key-1')
 
       const b2 = loadBranding({ WAYPOINT_APP_NAME: 'LegacyWay' })
-      expect(b2.branding.appName).toBe('LegacyWay')
+      expect(b2.branding.appName).toBe('Woodstack')
+      expect(b2.branding.instanceLabel).toBe('LegacyWay')
       expect(loadConfig({ WAYPOINT_ENCRYPTION_KEY: 'legacy-key' }).encryptionKey).toBe('legacy-key')
     } finally {
       loadBranding({})

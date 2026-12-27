@@ -70,7 +70,8 @@ Every `WOODSTACK_*` variable also accepts its legacy `WAYPOINT_*` equivalent for
 | `WOODSTACK_DATA_DIR` | `./data` | Directory for the SQLite database and uploads. |
 | `WOODSTACK_SEED` | `sample` | `sample` seeds the demo board on an empty workspace; `none` skips it. |
 | `WOODSTACK_WORKSPACE_NAME` | `Woodstack Workspace` | Workspace name stored on first start. |
-| `WOODSTACK_APP_NAME` | `Woodstack` | Name shown in the UI, page titles, and the web app manifest. |
+| `WOODSTACK_APP_NAME` | `Woodstack` | Legacy name setting. A custom value (other than `Woodstack` or `Waypoint`) is shown as the installation label beside the Woodstack brand; it never replaces Woodstack. |
+| `WOODSTACK_INSTANCE_LABEL` | unset | Enterprise installation label shown beside the Woodstack logo and name. A workspace admin can override it in Admin Console > Branding. |
 | `WOODSTACK_APP_TAGLINE` | short Woodstack description | Tagline shown in the manifest and available to the UI. |
 | `WOODSTACK_THEME_PACK` | unset | Path to a theme pack JSON file for instance branding. |
 | `WOODSTACK_AUTH_MODE` | `password` | `password`, or `header` behind a trusted reverse proxy. |
@@ -100,7 +101,7 @@ See [SECURITY.md](SECURITY.md) for deployment hardening and vulnerability report
 
 ## Instance branding and theme packs
 
-Set `WOODSTACK_APP_NAME` and `WOODSTACK_APP_TAGLINE` to rename an install. For logos, colors, and extra board themes, point `WOODSTACK_THEME_PACK` at a JSON file. Assets named in that file are served from `/branding/...`. A sample pack is in `examples/theme-pack`. Details are in [ARCHITECTURE.md](ARCHITECTURE.md).
+The Woodstack logo and name always stay visible. Set `WOODSTACK_INSTANCE_LABEL` to show your enterprise installation label beside them, or set it in Admin Console > Branding, where admins can also upload an enterprise logo. `WOODSTACK_APP_TAGLINE` changes the tagline. For logos, colors, and extra board themes, point `WOODSTACK_THEME_PACK` at a JSON file. Assets named in that file are served from `/branding/...`. A sample pack is in `examples/theme-pack`. Details are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## AI agent connectors
 

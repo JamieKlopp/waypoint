@@ -1,4 +1,5 @@
-import { getBranding } from '../shared/branding'
+import { brandTitle, getBranding } from '../shared/branding'
+import { useBranding } from './logotype'
 const appName = () => getBranding().appName
 import { boardThemeAttr, customThemeDark, customThemeKind, customThemeStyle, resolveBoardTheme } from './customThemeView'
 import { isCustomThemeKey } from '../shared/customTheme'
@@ -258,6 +259,7 @@ function Identity() {
 }
 
 function Shell({ onSwitchServer }: { onSwitchServer: () => void }) {
+  const branding = useBranding()
   const route = useRoute()
   const session = useStore((s) => s.session)
   const snapshot = useStore((s) => s.snapshot)
@@ -273,9 +275,9 @@ function Shell({ onSwitchServer }: { onSwitchServer: () => void }) {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   useEffect(() => {
     const title =
-      route.name === 'board' && snapshot?.board.id === route.boardId ? `${appName()} · ${snapshot.board.title}` : appName()
+      route.name === 'board' && snapshot?.board.id === route.boardId ? `${brandTitle(branding)} · ${snapshot.board.title}` : brandTitle(branding)
     document.title = title
-  }, [route, snapshot])
+  }, [route, snapshot, branding])
   useEffect(() => {
     if (!toast) return
     const timer = window.setTimeout(() => showToast(null), toast.undo ? 8000 : 4200)

@@ -1,4 +1,4 @@
-import { getBranding } from '../shared/branding'
+import { brandTitle, getBranding } from '../shared/branding'
 const appName = () => getBranding().appName
 import { boardThemeAttr, customThemeDark, customThemeKind, customThemeStyle, resolveBoardTheme, useRootCustomTheme } from './customThemeView'
 import { isCustomThemeKey } from '../shared/customTheme'
@@ -62,7 +62,7 @@ export function EmbedApp({ boardId, token }: { boardId: string; token: string })
   }, [load])
 
   useEffect(() => {
-    document.title = data ? `${appName()} · ${data.snapshot.board.title}` : appName()
+    document.title = data ? `${brandTitle()} · ${data.snapshot.board.title}` : brandTitle()
   }, [data])
 
   if (!data) {

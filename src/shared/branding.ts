@@ -27,7 +27,12 @@ export interface InstanceTheme extends BoardThemeInfo {
 }
 
 export interface Branding {
+  /** Always "Woodstack". The core brand cannot be renamed, replaced, or hidden by configuration. */
   appName: string
+  /** Optional enterprise installation label shown beside the Woodstack brand (for example "Acme Engineering"). */
+  instanceLabel: string | null
+  /** Optional enterprise logo shown beside the Woodstack brand and the installation label. */
+  instanceLogoUrl: string | null
   tagline: string
   /** Name of the built-in 'default' board theme. */
   defaultThemeName: string
@@ -49,6 +54,8 @@ export interface Branding {
 
 export const DEFAULT_BRANDING: Branding = {
   appName: 'Woodstack',
+  instanceLabel: null,
+  instanceLogoUrl: null,
   tagline: 'Self-hosted boards, timelines, and Gantt charts for teams.',
   defaultThemeName: 'Woodstack Default',
   logoUrl: null,
@@ -65,7 +72,25 @@ export const DEFAULT_BRANDING: Branding = {
   surfaceSwatches: [],
 }
 
+/** The core product name. Always rendered, never configurable. */
+export const CORE_APP_NAME = 'Woodstack'
+
 let current: Branding = { ...DEFAULT_BRANDING }
+const listeners = new Set<() => void>()
+
+/** Subscribe to branding changes (used by React via useSyncExternalStore). */
+export function subscribeBranding(fn: () => void): () => void {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+
+/** Page title base: "Woodstack" or "Woodstack · <installation label>". */
+export function brandTitle(b: Branding = current): string {
+  const label = typeof b.instanceLabel === 'string' ? b.instanceLabel.trim() : ''
+  return label ? CORE_APP_NAME + ' · ' + label : CORE_APP_NAME
+}
 const fallbackCanvasByTheme = new Map<string, string>()
 const tileBarByTheme = new Map<string, string>()
 const instanceThemeKeys = new Set<string>()
@@ -94,7 +119,9 @@ function isHex(v: unknown): v is string {
 
 /** Applies resolved branding: registers instance themes and palette overrides in the shared tables. */
 export function applyBranding(next: Branding, palette?: { boardColors?: Record<string, { name: string; hex: string }>; labelColors?: Record<string, { name: string; hex: string }>; defaultPreview?: BoardThemeInfo['preview'] }): void {
-  current = next
+  // The core brand is fixed: whatever a caller passes, the app name stays Woodstack.
+  current = { ...next, appName: CORE_APP_NAME, instanceLabel: next.instanceLabel ?? null, instanceLogoUrl: next.instanceLogoUrl ?? null }
+  for (const fn of listeners) fn()
   for (const key of instanceThemeKeys) {
     delete BOARD_THEMES[key]
     const i = BOARD_THEME_KEYS.indexOf(key)
