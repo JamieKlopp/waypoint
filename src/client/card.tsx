@@ -11,7 +11,7 @@ import { ActivityFeed } from './activityFeed'
 import { renderMarkdown } from './markdown'
 import { boardPath, go } from './route'
 import { memberName, useStore } from './store'
-import { Avatar, memberById, MentionField, messageOf } from './ui'
+import { AgentBadge, Avatar, memberById, MentionField, messageOf } from './ui'
 import { AttachmentViewer, attachmentForHref } from './attachmentViewer'
 import { DateTimeField } from './dateTimeField'
 import { toggleCheckItem } from './checkToggle'
@@ -351,7 +351,7 @@ function Detail({
                       >
                         <option value="">No owner</option>
                         {members.filter((member) => !member.deactivated).map((member) => (
-                          <option key={member.id} value={member.id}>{member.displayName}</option>
+                          <option key={member.id} value={member.id}>{member.displayName}{member.memberType === 'agent' ? ' [AGENT]' : ''}</option>
                         ))}
                       </select>
                       {canEdit && (
@@ -504,7 +504,7 @@ function Detail({
                 if (!person) return null
                 return (
                   <div key={id} className="split">
-                    <span className="row"><Avatar person={person} size={24} /> {person.displayName}</span>
+                    <span className="row"><Avatar person={person} size={24} /> {person.displayName}{person.memberType === 'agent' && <AgentBadge />}</span>
                     {canEdit && (
                       <button type="button" className="text-btn" onClick={() => void api(`api/cards/${card.id}/members/${id}`, { method: 'DELETE' }).then(onRefresh).catch((err) => onError(messageOf(err)))}>
                         Remove
@@ -525,7 +525,7 @@ function Detail({
                 >
                   <option value="">Assign…</option>
                   {members.filter((member) => !member.deactivated && !card.memberIds.includes(member.id)).map((member) => (
-                    <option key={member.id} value={member.id}>{member.displayName}</option>
+                    <option key={member.id} value={member.id}>{member.displayName}{member.memberType === 'agent' ? ' [AGENT]' : ''}</option>
                   ))}
                 </select>
               )}

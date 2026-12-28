@@ -164,6 +164,7 @@ import {
   roleValue,
   statusValue,
 } from '../services/admin'
+import { createAgentMember, listAgentMembers, mintAgentToken, revokeAgentToken, updateAgentMember } from '../services/agents'
 import {
   acceptInvite,
   adminPatchMember,
@@ -248,7 +249,8 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
       rel.startsWith('/api/invites/') ||
       rel === '/api/auth/sso/providers' ||
       rel === '/api/auth/oidc/start' ||
-      rel === '/api/auth/oidc/callback'
+      rel === '/api/auth/oidc/callback' ||
+      rel === '/api/oauth/token'
     if (ctx.config.authMode === 'header' && isProtectedPath(c.req.path, ctx.config.basePath) && !publicApi) {
       const state = resolveAuth(ctx, c)
       c.set('auth', state)
@@ -269,6 +271,12 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
       }
       if (rel === '/api/admin/sso' || rel.startsWith('/api/admin/sso/')) {
         throw forbidden('Sign in to Woodstack to view or change SSO settings. API tokens cannot be used for this.')
+      }
+      if (rel === '/api/admin/agents' || rel.startsWith('/api/admin/agents/')) {
+        throw forbidden('Sign in to Woodstack to manage AI agent accounts. API tokens cannot be used for this.')
+      }
+      if (rel === '/api/oauth/register' || rel === '/api/oauth/authorize') {
+        throw forbidden('Sign in to Woodstack to manage or authorize OAuth clients. API tokens cannot be used for this.')
       }
       if (
         rel === '/api/account/password' ||
@@ -330,6 +338,9 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
         recordLoginFailure(ip, ctx.config, ctx.now().getTime())
         throw new HttpError(401, 'unknown_person', 'No active person in this workspace matches that account')
       }
+      if (candidate.member_type === 'agent') {
+        throw forbidden('AI agent accounts cannot sign in with a password. Use a scoped API token or OAuth 2.1.')
+      }
       member = candidate
     } else {
       const who = rawEmail || rawUser
@@ -337,6 +348,9 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
       if (who.trim() && !member) {
         recordLoginFailure(ip, ctx.config, ctx.now().getTime())
         throw new HttpError(401, 'unknown_person', 'No active person in this workspace matches that name or email')
+      }
+      if (member?.member_type === 'agent') {
+        throw forbidden('AI agent accounts cannot sign in with a password. Use a scoped API token or OAuth 2.1.')
       }
     }
     // If the matched account has a personal password, verify ONLY against it (never the shared site password).
@@ -775,7 +789,65 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
     }
   })
 
-  app.get('/api/admin/audit', (c) => {
+  // ---- Admin: First-Class AI Agent Members ----
+  app.get('/api/admin/agents', (c) => {
+    const actor = requireActor(c)
+    requireWorkspaceAdmin(actor)
+    return c.json({ agents: listAgentMembers(ctx, { includeDeactivated: true }) }, 200, { 'cache-control': 'no-store' })
+  })
+
+  app.post('/api/admin/agents', async (c) => {
+    const actor = requireActor(c)
+    requireWorkspaceAdmin(actor)
+    const body = await readJson(c, 32_000)
+    const created = createAgentMember(ctx, actor, {
+      name: typeof body.name === 'string' ? body.name : undefined,
+      username: typeof body.username === 'string' ? body.username : undefined,
+      role: typeof body.role === 'string' ? body.role : undefined,
+      color: typeof body.color === 'string' ? body.color : undefined,
+      agentMeta: body.agentMeta,
+      mintToken: body.mintToken === true,
+      tokenName: typeof body.tokenName === 'string' ? body.tokenName : undefined,
+      tokenScopes: body.tokenScopes,
+      tokenExpiresInDays: body.tokenExpiresInDays,
+    })
+    return c.json(created, 201, { 'cache-control': 'no-store' })
+  })
+
+  app.patch('/api/admin/agents/:id', async (c) => {
+    const actor = requireActor(c)
+    requireWorkspaceAdmin(actor)
+    const body = await readJson(c, 32_000)
+    const agent = updateAgentMember(ctx, actor, c.req.param('id'), {
+      name: typeof body.name === 'string' ? body.name : undefined,
+      role: typeof body.role === 'string' ? body.role : undefined,
+      agentMeta: 'agentMeta' in body ? body.agentMeta : undefined,
+      active: typeof body.active === 'boolean' ? body.active : undefined,
+      status: typeof body.status === 'string' ? body.status : undefined,
+    })
+    return c.json({ agent }, 200, { 'cache-control': 'no-store' })
+  })
+
+  app.post('/api/admin/agents/:id/tokens', async (c) => {
+    const actor = requireActor(c)
+    requireWorkspaceAdmin(actor)
+    const body = await readJson(c, 16_000)
+    const created = mintAgentToken(ctx, actor, c.req.param('id'), {
+      name: typeof body.name === 'string' ? body.name : undefined,
+      scopes: body.scopes,
+      expiresInDays: body.expiresInDays,
+    })
+    return c.json({ token: created.token, info: created.info }, 201, { 'cache-control': 'no-store' })
+  })
+
+  app.delete('/api/admin/agents/:id/tokens/:tokenId', (c) => {
+    const actor = requireActor(c)
+    requireWorkspaceAdmin(actor)
+    const token = revokeAgentToken(ctx, actor, c.req.param('id'), c.req.param('tokenId'))
+    return c.json({ token }, 200, { 'cache-control': 'no-store' })
+  })
+
+    app.get('/api/admin/audit', (c) => {
     adminActor(c)
     const limit = Number(c.req.query('limit') ?? 100)
     return c.json({ entries: listAudit(ctx, Number.isFinite(limit) ? limit : 100) })

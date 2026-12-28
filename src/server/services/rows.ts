@@ -20,6 +20,8 @@ export interface MemberRow {
   avatar_key?: string | null
   avatar_original_key?: string | null
   avatar_crop_json?: string | null
+  member_type?: 'human' | 'agent'
+  agent_meta_json?: string | null
 }
 
 export interface InviteRow {

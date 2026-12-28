@@ -5588,3 +5588,142 @@ html.native-app input, html.native-app textarea, html.native-app select { font-s
 .error-boundary-card { display: grid; gap: 14px; }
 .error-boundary-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; }
 .error-boundary-actions .error-boundary-link { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 8px; text-decoration: none; color: inherit; }
+
+/* ---- First-Class AI Agent Badges & Admin Section ---- */
+.agent-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  margin-left: 6px;
+  margin-right: 4px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  color: #4f46e5;
+  background: rgba(79, 70, 229, 0.12);
+  border: 1px solid rgba(79, 70, 229, 0.3);
+  vertical-align: middle;
+}
+.avatar.is-agent {
+  box-shadow: 0 0 0 2px #6366f1;
+}
+.adm-agents {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+.adm-agents-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.adm-agents-head h2 {
+  margin: 0 0 4px;
+}
+.adm-agent-form {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 16px;
+  background: var(--surface-alt, rgba(0, 0, 0, 0.02));
+}
+.adm-agent-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.adm-agent-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.adm-agent-form-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+.adm-token-reveal {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #6366f1;
+  background: rgba(99, 102, 241, 0.08);
+  margin-bottom: 14px;
+}
+.adm-token-reveal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.adm-token-reveal-row code {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.08);
+  font-size: 12px;
+  word-break: break-all;
+}
+.adm-agents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.adm-agent-card {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.adm-agent-card.is-inactive {
+  opacity: 0.65;
+}
+.adm-agent-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.adm-agent-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.adm-agent-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.adm-agent-sub {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.adm-agent-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adm-agent-tokens {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.adm-agent-tokens li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}

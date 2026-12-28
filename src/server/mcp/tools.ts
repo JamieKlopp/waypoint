@@ -5,6 +5,7 @@ import type { ApiScope } from '../services/apiTokens'
 import { createBoard, getSnapshot, listVisibleBoards } from '../services/boards'
 import { createList, getListRow } from '../services/lists'
 import {
+  addCardMember,
   createCard,
   getCardDetail,
   getCardRow,
@@ -18,7 +19,15 @@ import { createCheckItem, createChecklist, updateCheckItem } from '../services/c
 import { addComment } from '../services/comments'
 import { searchCards } from '../services/search'
 import { listMembers, memberDto } from '../services/members'
-import type { DependencyType } from '../../shared/types'
+import { listAgentMembers } from '../services/agents'
+import { computeBaselineSlipDays, createBaseline, listBaselines, proposeScheduleRepair } from '../services/baselines'
+import { createSavedView, listSavedViews } from '../services/savedViews'
+import { createBoardRule, listBoardRules, parsePromptToRuleDeterministic } from '../services/rules'
+import { getBoardIntakeForm, upsertBoardIntakeForm } from '../services/intakeForms'
+import { createBoardWebhook, listBoardWebhooks } from '../services/webhooks'
+import { buildTimelineTree, computeCriticalPath, computeSummaryRollups } from '../../shared/cpm'
+import { buildWorkloadGrid } from '../../shared/workload'
+import type { DependencyType, SavedViewFilter, WebhookEventType, WebhookPreset } from '../../shared/types'
 
 type Args = Record<string, unknown>
 
@@ -28,7 +37,7 @@ export interface McpToolDef {
   description: string
   scope: ApiScope
   inputSchema: Record<string, unknown>
-  run: (ctx: Ctx, actor: Actor, args: Args) => unknown
+  run: (ctx: Ctx, actor: Actor, args: Args) => unknown | Promise<unknown>
 }
 
 const str = (description: string) => ({ type: 'string', description })
@@ -417,6 +426,351 @@ export const MCP_TOOLS: McpToolDef[] = [
       if (boardId !== row.board_id) throw badRequest('That dependency is not on this board')
       return deleteDependency(ctx, actor, boardId, dependencyId)
     },
+  },
+  {
+    name: 'get_critical_path',
+    title: 'Get critical path (CPM)',
+    description: 'Run deterministic Critical Path Method (CPM) on a board and return critical task ids, total project duration, driving chain, and per-task float/slack.',
+    scope: 'read',
+    inputSchema: schema({ boardId: str('Board id.') }, ['boardId']),
+    run: (ctx, actor, args) => {
+      const boardId = reqStr(args, 'boardId', 80)
+      const snapshot = getSnapshot(ctx, actor.member, boardId)
+      const rows = buildTimelineTree(snapshot.cards)
+      const rollups = computeSummaryRollups(rows)
+      const cpm = computeCriticalPath(rows, rollups, snapshot.dependencies ?? [])
+      const cardById = new Map(snapshot.cards.map((c) => [c.id, c]))
+      const tasks = [...cpm.tasks.values()].map((t) => ({
+        cardId: t.cardId,
+        title: cardById.get(t.cardId)?.title ?? '',
+        earlyStart: t.earlyStart,
+        earlyFinish: t.earlyFinish,
+        lateStart: t.lateStart,
+        lateFinish: t.lateFinish,
+        totalFloatDays: t.totalFloat,
+        isCritical: t.isCritical,
+      }))
+      return {
+        boardId,
+        projectStart: cpm.projectStart,
+        projectEnd: cpm.projectEnd,
+        projectDurationDays: cpm.projectDurationDays,
+        criticalTaskIds: [...cpm.criticalTaskIds],
+        criticalDependencyIds: [...cpm.criticalDepIds],
+        tasks,
+      }
+    },
+  },
+  {
+    name: 'list_baselines',
+    title: 'List baselines',
+    description: 'List saved Gantt baseline snapshots for a board.',
+    scope: 'read',
+    inputSchema: schema({ boardId: str('Board id.') }, ['boardId']),
+    run: (ctx, actor, args) => ({
+      baselines: listBaselines(ctx, actor, reqStr(args, 'boardId', 80)),
+    }),
+  },
+  {
+    name: 'create_baseline',
+    title: 'Create baseline',
+    description: 'Snapshot the current board schedule as a named Gantt baseline.',
+    scope: 'write',
+    inputSchema: schema({ boardId: str('Board id.'), name: str('Optional baseline name.') }, ['boardId']),
+    run: (ctx, actor, args) => createBaseline(ctx, actor, reqStr(args, 'boardId', 80), optStr(args, 'name', 120)),
+  },
+  {
+    name: 'compare_baseline',
+    title: 'Compare baseline',
+    description: 'Compare current board card dates against a saved baseline and return per-card slip/variance in days.',
+    scope: 'read',
+    inputSchema: schema({ boardId: str('Board id.'), baselineId: str('Baseline id (defaults to most recent baseline).') }, ['boardId']),
+    run: (ctx, actor, args) => {
+      const boardId = reqStr(args, 'boardId', 80)
+      const baselines = listBaselines(ctx, actor, boardId)
+      if (baselines.length === 0) throw notFound('Baseline')
+      const wantedId = optStr(args, 'baselineId', 80)
+      const baseline = wantedId ? baselines.find((b) => b.id === wantedId) : baselines[0]
+      if (!baseline) throw notFound('Baseline')
+      const snapshot = getSnapshot(ctx, actor.member, boardId)
+      const cardById = new Map(snapshot.cards.map((c) => [c.id, c]))
+      const variances = baseline.entries.map((entry) => {
+        const current = cardById.get(entry.cardId)
+        const slipDays = current ? computeBaselineSlipDays(entry, { startAt: current.startAt, dueAt: current.dueAt }) : null
+        return {
+          cardId: entry.cardId,
+          title: current?.title ?? entry.title,
+          baselineStartAt: entry.startAt,
+          baselineDueAt: entry.dueAt,
+          currentStartAt: current?.startAt ?? null,
+          currentDueAt: current?.dueAt ?? null,
+          slipDays,
+        }
+      })
+      const maxSlipDays = variances.reduce((acc, v) => (v.slipDays !== null && v.slipDays > acc ? v.slipDays : acc), 0)
+      return {
+        boardId,
+        baselineId: baseline.id,
+        baselineName: baseline.name,
+        maxSlipDays,
+        slippedCount: variances.filter((v) => v.slipDays !== null && v.slipDays > 0).length,
+        variances,
+      }
+    },
+  },
+  {
+    name: 'propose_schedule_repair',
+    title: 'Propose schedule repair',
+    description: 'Run deterministic Schedule Repair analysis on a board (returns onTrack: true when there is zero slip, or concrete repair options).',
+    scope: 'read',
+    inputSchema: schema(
+      {
+        boardId: str('Board id.'),
+        baselineId: str('Optional baseline id to compare against.'),
+        prompt: str('Optional repair goal or constraint.'),
+      },
+      ['boardId'],
+    ),
+    run: (ctx, actor, args) =>
+      proposeScheduleRepair(ctx, actor, reqStr(args, 'boardId', 80), {
+        baselineId: optStr(args, 'baselineId', 80),
+        prompt: optStr(args, 'prompt', 500),
+      }),
+  },
+  {
+    name: 'get_workload',
+    title: 'Get workload and capacity',
+    description: 'Compute weekly per-assignee task load and capacity overload status for a board.',
+    scope: 'read',
+    inputSchema: schema(
+      {
+        boardId: str('Board id.'),
+        weeks: int('Number of weeks to include (1-26, default 8).'),
+        capacity: int('Weekly capacity threshold per person (default 5).'),
+        effortFieldId: str('Optional numeric custom field id to sum instead of card count.'),
+        includeCompleted: bool('Include completed cards (default true).'),
+      },
+      ['boardId'],
+    ),
+    run: (ctx, actor, args) => {
+      const boardId = reqStr(args, 'boardId', 80)
+      const snapshot = getSnapshot(ctx, actor.member, boardId)
+      const weeks = optInt(args, 'weeks')
+      const capacity = optInt(args, 'capacity')
+      const grid = buildWorkloadGrid({
+        cards: snapshot.cards,
+        lists: snapshot.lists,
+        members: listMembers(ctx).map(memberDto),
+        customFields: snapshot.customFields,
+        weekCount: weeks ? Math.max(1, Math.min(26, weeks)) : 8,
+        capacityPerWeek: capacity ? Math.max(1, Math.min(1000, capacity)) : 5,
+        unit: optStr(args, 'effortFieldId', 80) ?? 'cards',
+        includeCompleted: optBool(args, 'includeCompleted') ?? true,
+        now: ctx.now(),
+      })
+      return {
+        boardId,
+        unit: grid.unit,
+        unitLabel: grid.unitLabel,
+        capacityPerWeek: grid.capacityPerWeek,
+        totalScheduledCards: grid.totalScheduledCards,
+        unscheduledCards: grid.unscheduledCards,
+        overloadedCells: grid.overloadedCells,
+        weeks: grid.weeks,
+        rows: grid.rows.map((r) => ({
+          memberId: r.memberId,
+          displayName: r.displayName,
+          memberType: r.memberType ?? 'human',
+          isUnassigned: r.isUnassigned,
+          totalLoad: r.totalLoad,
+          overloadedWeeks: r.overloadedWeeks,
+          cells: r.cells.map((c) => ({
+            weekStart: c.weekStart,
+            weekEnd: c.weekEnd,
+            totalLoad: c.totalLoad,
+            capacity: c.capacity,
+            status: c.status,
+            cardCount: c.cards.length,
+          })),
+        })),
+      }
+    },
+  },
+  {
+    name: 'list_saved_views',
+    title: 'List saved views',
+    description: 'List saved filtered views on a board.',
+    scope: 'read',
+    inputSchema: schema({ boardId: str('Board id.') }, ['boardId']),
+    run: (ctx, actor, args) => ({
+      views: listSavedViews(ctx, actor, reqStr(args, 'boardId', 80)),
+    }),
+  },
+  {
+    name: 'create_saved_view',
+    title: 'Create saved view',
+    description: 'Create a named saved view on a board.',
+    scope: 'write',
+    inputSchema: schema(
+      {
+        boardId: str('Board id.'),
+        name: str('Saved view name.'),
+        viewType: { type: 'string', enum: ['board', 'timeline', 'gantt', 'table', 'workload'], description: 'View mode (default board).' },
+        filter: { type: 'object', description: 'Optional SavedViewFilter object.' },
+      },
+      ['boardId', 'name'],
+    ),
+    run: (ctx, actor, args) =>
+      createSavedView(ctx, actor, reqStr(args, 'boardId', 80), {
+        name: reqStr(args, 'name', 80),
+        viewType: optStr(args, 'viewType', 30) ?? 'board',
+        filter: args.filter && typeof args.filter === 'object' && !Array.isArray(args.filter) ? (args.filter as SavedViewFilter) : undefined,
+      }),
+  },
+  {
+    name: 'list_rules',
+    title: 'List automation rules',
+    description: 'List deterministic automation rules on a board.',
+    scope: 'read',
+    inputSchema: schema({ boardId: str('Board id.') }, ['boardId']),
+    run: (ctx, actor, args) => ({
+      rules: listBoardRules(ctx, actor, reqStr(args, 'boardId', 80)),
+    }),
+  },
+  {
+    name: 'create_rule_from_prompt',
+    title: 'Create rule from plain English',
+    description: 'Parse a plain-English automation prompt into a deterministic rule and optionally save it on a board.',
+    scope: 'write',
+    inputSchema: schema(
+      {
+        boardId: str('Board id.'),
+        prompt: str('Plain-English rule prompt, e.g. "When a card moves to Done, add the label Shipped".'),
+        name: str('Optional rule name.'),
+        save: bool('Save the parsed rule to the board (default true).'),
+      },
+      ['boardId', 'prompt'],
+    ),
+    run: (ctx, actor, args) => {
+      const boardId = reqStr(args, 'boardId', 80)
+      const prompt = reqStr(args, 'prompt', 500)
+      const parsed = parsePromptToRuleDeterministic(prompt)
+      if (optBool(args, 'save') === false) {
+        return { saved: false, parsed }
+      }
+      const rule = createBoardRule(ctx, actor, boardId, {
+        name: optStr(args, 'name', 120) ?? parsed.name,
+        promptText: prompt,
+        triggerType: parsed.triggerType,
+        condition: parsed.condition,
+        actionType: parsed.actionType,
+        action: parsed.action,
+      })
+      return { saved: true, rule, parsed }
+    },
+  },
+  {
+    name: 'get_intake_form',
+    title: 'Get public intake form',
+    description: 'Get a board public intake form configuration and public URL path (board admin required).',
+    scope: 'read',
+    inputSchema: schema({ boardId: str('Board id.') }, ['boardId']),
+    run: (ctx, actor, args) => getBoardIntakeForm(ctx, actor, reqStr(args, 'boardId', 80)),
+  },
+  {
+    name: 'configure_intake_form',
+    title: 'Configure public intake form',
+    description: 'Enable, disable, or update a board public intake form (board admin required).',
+    scope: 'write',
+    inputSchema: schema(
+      {
+        boardId: str('Board id.'),
+        enabled: bool('Enable or disable the public intake form.'),
+        targetListId: str('Target list id where submissions create cards.'),
+        title: str('Public form heading.'),
+        description: str('Public form description.'),
+        allowDueDate: bool('Allow submitters to suggest a due date.'),
+        slug: str('Optional custom URL slug.'),
+      },
+      ['boardId'],
+    ),
+    run: (ctx, actor, args) =>
+      upsertBoardIntakeForm(ctx, actor, reqStr(args, 'boardId', 80), {
+        enabled: optBool(args, 'enabled'),
+        targetListId: optStr(args, 'targetListId', 80),
+        title: optStr(args, 'title', 160),
+        description: optStr(args, 'description', 1000),
+        allowDueDate: optBool(args, 'allowDueDate'),
+        slug: optStr(args, 'slug', 80),
+      }),
+  },
+  {
+    name: 'list_webhooks',
+    title: 'List outbound webhooks',
+    description: 'List outbound webhooks and recent delivery status for a board (board admin required).',
+    scope: 'read',
+    inputSchema: schema({ boardId: str('Board id.') }, ['boardId']),
+    run: (ctx, actor, args) => ({
+      webhooks: listBoardWebhooks(ctx, actor, reqStr(args, 'boardId', 80)),
+    }),
+  },
+  {
+    name: 'create_webhook',
+    title: 'Create outbound webhook',
+    description: 'Create an SSRF-validated outbound webhook on a board (board admin required).',
+    scope: 'write',
+    inputSchema: schema(
+      {
+        boardId: str('Board id.'),
+        name: str('Webhook name.'),
+        url: str('Public HTTPS webhook URL.'),
+        preset: { type: 'string', enum: ['generic', 'slack', 'teams'], description: 'Payload format preset (default generic).' },
+        events: { type: 'array', items: { type: 'string' }, description: 'Event types to subscribe to (e.g. card.created, card.moved, card.completed).' },
+      },
+      ['boardId', 'url'],
+    ),
+    run: (ctx, actor, args) =>
+      createBoardWebhook(ctx, actor, reqStr(args, 'boardId', 80), {
+        name: optStr(args, 'name', 100) ?? 'Webhook',
+        url: reqStr(args, 'url', 500),
+        preset: (optStr(args, 'preset', 20) as WebhookPreset | undefined) ?? 'generic',
+        events: (optStrList(args, 'events') as WebhookEventType[] | undefined) ?? ['card.created', 'card.moved', 'card.updated', 'card.completed'],
+      }),
+  },
+  {
+    name: 'list_agent_members',
+    title: 'List AI agent members',
+    description: 'List workspace AI agent members, their roles, capabilities, and owner metadata.',
+    scope: 'read',
+    inputSchema: schema({ includeDeactivated: bool('Include deactivated agent members (default false).') }),
+    run: (ctx, _actor, args) => ({
+      agents: listAgentMembers(ctx, { includeDeactivated: optBool(args, 'includeDeactivated') ?? false }).map((a) => ({
+        id: a.member.id,
+        username: a.member.username,
+        displayName: a.member.displayName,
+        role: a.member.role,
+        status: a.member.status,
+        memberType: a.member.memberType,
+        agentMeta: a.member.agentMeta,
+        owner: a.owner,
+        assignedCards: a.assignedCards,
+        activeTokenCount: a.tokens.filter((t) => !t.revokedAt).length,
+      })),
+    }),
+  },
+  {
+    name: 'assign_agent_to_card',
+    title: 'Assign member or AI agent to card',
+    description: 'Assign an AI agent member (or human member) to a card with proper actor attribution.',
+    scope: 'write',
+    inputSchema: schema(
+      {
+        cardId: str('Card id.'),
+        memberId: str('Member or agent id to assign.'),
+      },
+      ['cardId', 'memberId'],
+    ),
+    run: (ctx, actor, args) => addCardMember(ctx, actor, reqStr(args, 'cardId', 80), reqStr(args, 'memberId', 80)),
   },
 ]
 

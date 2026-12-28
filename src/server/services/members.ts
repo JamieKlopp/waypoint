@@ -1,13 +1,25 @@
 import type { Ctx } from '../context'
 import { nowIso } from '../context'
-import type { Member, Role } from '../../shared/types'
+import type { AgentMeta, Member, Role } from '../../shared/types'
 import { AVATAR_COLORS } from '../../shared/palette'
 import { PROFILE_HANDLE_RE, defaultHandleFor, initialsFor, normalizeUsername } from '../../shared/mentions'
 import { newId } from '../util/ids'
 import { badRequest, conflict, forbidden, notFound } from '../util/errors'
 import type { Actor, MemberRow } from './rows'
 
+export function parseAgentMeta(raw: string | null | undefined): AgentMeta | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    return parsed as AgentMeta
+  } catch {
+    return null
+  }
+}
+
 export function memberDto(m: MemberRow): Member {
+  const memberType = m.member_type === 'agent' ? 'agent' : 'human'
   return {
     id: m.id,
     username: m.username,
@@ -20,6 +32,8 @@ export function memberDto(m: MemberRow): Member {
     status: m.status ?? (m.deactivated_at ? 'suspended' : 'active'),
     hasPassword: !!m.password_hash,
     avatarUrl: avatarUrlFor(m),
+    memberType,
+    agentMeta: memberType === 'agent' ? parseAgentMeta(m.agent_meta_json) : null,
   }
 }
 

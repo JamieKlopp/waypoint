@@ -9,7 +9,7 @@ import {
   type WorkloadUnit,
 } from '../shared/workload'
 import { api } from './api'
-import { Avatar, messageOf } from './ui'
+import { AgentBadge, Avatar, messageOf } from './ui'
 
 interface Props {
   snapshot: BoardSnapshot
@@ -226,7 +226,7 @@ export function WorkloadView({ snapshot, members, filterCard, onOpen, onRefresh 
                         <span className="wl-unassigned-dot" aria-hidden="true">—</span>
                       )}
                       <div className="wl-person-meta">
-                        <span className="wl-person-name">{row.displayName}</span>
+                        <span className="wl-person-name">{row.displayName}{row.memberType === 'agent' && <AgentBadge />}</span>
                         {row.overloadedWeeks > 0 && (
                           <span className="wl-over-note">
                             {row.overloadedWeeks} wk{row.overloadedWeeks === 1 ? '' : 's'} overloaded

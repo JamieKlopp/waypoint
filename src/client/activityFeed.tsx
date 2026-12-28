@@ -3,7 +3,7 @@ import type { ActivityEntry, Member } from '../shared/types'
 import { activityFullStamp, activityLook, activitySentences, activityStamp, type ActivityIcon } from '../shared/activityView'
 import { describeActivity } from './format'
 import { labelHex } from '../shared/palette'
-import { Avatar, memberById } from './ui'
+import { AgentBadge, Avatar, memberById } from './ui'
 
 const PATHS: Record<ActivityIcon, ReactNode> = {
   move: <><path d="M4 12h16" /><path d="m14 6 6 6-6 6" /><path d="m10 6-6 6 6 6" opacity=".45" /></>,
@@ -83,7 +83,7 @@ export function ActivityFeed({
                 )}
                 <ActivityIconBadge type={entry.type} data={entry.data} />
               </span>
-              <span className="act-summary">{summary}</span>
+              <span className="act-summary">{person?.memberType === 'agent' && <AgentBadge />}{summary}</span>
               <time className="act-stamp" dateTime={entry.createdAt} title={activityFullStamp(entry.createdAt)}>
                 {activityStamp(entry.createdAt, now)}
               </time>

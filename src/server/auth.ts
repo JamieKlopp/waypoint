@@ -10,6 +10,7 @@ import { normalizeUsername } from '../shared/mentions'
 import { createMember, findMemberByEmail, findMemberByUsername, getMember, normalizeEmail } from './services/members'
 import type { MemberRow } from './services/rows'
 import { isApiToken, resolveApiToken, type ApiScope } from './services/apiTokens'
+import { isOAuthToken, resolveOAuthToken } from './services/oauth'
 
 const SCRYPT_N = 16384
 const SCRYPT_R = 8
@@ -123,7 +124,7 @@ export function memberForLogin(ctx: Ctx, who: string): MemberRow | null {
     )
     .filter((m) => (m as MemberRow & { status?: string }).status !== 'suspended')
   const q = who.trim().toLowerCase().replace(/^@/, '')
-  if (!q) return rows.find((m) => m.role === 'admin') ?? null
+  if (!q) return rows.find((m) => m.role === 'admin' && m.member_type !== 'agent') ?? null
   const exact = rows.find(
     (m) =>
       m.username.toLowerCase() === q ||
@@ -253,6 +254,11 @@ export function resolveAuth(ctx: Ctx, c: Context): AuthState {
   const bearer = bearerCredential(c)
   if (isApiToken(bearer)) {
     const resolved = resolveApiToken(ctx, bearer!)
+    if (!resolved) return { gate: false, member: null, sessionId: null, apiToken: null }
+    return { gate: true, member: resolved.member, sessionId: null, apiToken: { id: resolved.id, scopes: resolved.scopes } }
+  }
+  if (isOAuthToken(bearer)) {
+    const resolved = resolveOAuthToken(ctx, bearer!)
     if (!resolved) return { gate: false, member: null, sessionId: null, apiToken: null }
     return { gate: true, member: resolved.member, sessionId: null, apiToken: { id: resolved.id, scopes: resolved.scopes } }
   }

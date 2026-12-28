@@ -33,6 +33,7 @@ export interface WorkloadRow {
   initials: string
   color: string
   avatarUrl?: string | null
+  memberType?: 'human' | 'agent'
   isUnassigned: boolean
   cells: WorkloadCell[]
   totalLoad: number
@@ -184,12 +185,14 @@ export function buildWorkloadGrid(input: BuildWorkloadInput): WorkloadGrid {
     color: string,
     isUnassigned: boolean,
     avatarUrl?: string | null,
+    memberType?: 'human' | 'agent',
   ): WorkloadRow => ({
     memberId,
     displayName,
     initials,
     color,
     avatarUrl: avatarUrl ?? null,
+    memberType: memberType ?? 'human',
     isUnassigned,
     cells: weeks.map((w) => ({
       weekStart: w.start,
@@ -206,7 +209,7 @@ export function buildWorkloadGrid(input: BuildWorkloadInput): WorkloadGrid {
 
   const rows: WorkloadRow[] = []
   for (const m of orderedMembers) {
-    const row = makeEmptyRow(m.id, m.displayName, m.initials, m.color, false, m.avatarUrl)
+    const row = makeEmptyRow(m.id, m.displayName, m.initials, m.color, false, m.avatarUrl, m.memberType ?? 'human')
     rowIndex.set(m.id, row)
     rows.push(row)
   }

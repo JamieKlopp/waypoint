@@ -7,6 +7,7 @@ import { useStore } from './store'
 import { Avatar, Dialog, Field, messageOf } from './ui'
 import { PeopleInvitesDialog } from './invites'
 import { BrandingPanel } from './brandingAdmin'
+import { AgentsAdminPanel } from './agentsAdmin'
 
 interface BoardAccess { boardId: string; title: string; role: Role; visibility: string; archived: boolean; addedAt: string }
 interface AdminUser {
@@ -180,6 +181,7 @@ export function AdminPage() {
               </tbody>
             </table>
           </div>
+          <AgentsAdminPanel users={users} onChanged={() => void refresh()} />
           <BrandingPanel onChanged={() => void refresh()} />
           <section className="adm-audit">
             <h2>Admin activity</h2>

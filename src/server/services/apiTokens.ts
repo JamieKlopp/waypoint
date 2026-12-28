@@ -73,7 +73,7 @@ function tokenDto(row: ApiTokenRow): ApiTokenInfo {
 
 /** True for credentials that look like Waypoint API tokens (as opposed to browser/mobile session tokens). */
 export function isApiToken(value: string | undefined | null): boolean {
-  return !!value && /^wp_[A-Za-z0-9_-]{8,200}$/.test(value)
+  return !!value && /^(?:wp|ws)_[A-Za-z0-9_-]{8,200}$/.test(value)
 }
 
 export function listApiTokens(ctx: Ctx, actor: Actor): ApiTokenInfo[] {
@@ -84,9 +84,14 @@ export function listApiTokens(ctx: Ctx, actor: Actor): ApiTokenInfo[] {
   return rows.map(tokenDto)
 }
 
-export function createApiToken(
+export function listApiTokensForMember(ctx: Ctx, memberId: string): ApiTokenInfo[] {
+  const rows = ctx.db.all<ApiTokenRow>('SELECT * FROM api_tokens WHERE member_id = ? ORDER BY created_at DESC, id', [memberId])
+  return rows.map(tokenDto)
+}
+
+export function createApiTokenForMember(
   ctx: Ctx,
-  actor: Actor,
+  targetMemberId: string,
   input: { name?: string; scopes?: unknown; expiresInDays?: unknown },
 ): { token: string; info: ApiTokenInfo } {
   const name = (input.name ?? '').trim().slice(0, 80) || 'API token'
@@ -106,7 +111,7 @@ export function createApiToken(
   }
   const active = ctx.db.get<{ n: number }>(
     'SELECT COUNT(*) AS n FROM api_tokens WHERE member_id = ? AND revoked_at IS NULL',
-    [actor.member.id],
+    [targetMemberId],
   )!.n
   if (active >= 50) throw badRequest('Revoke an unused token before creating another (limit 50 active tokens)')
 
@@ -115,10 +120,18 @@ export function createApiToken(
   ctx.db.run(
     `INSERT INTO api_tokens (id, member_id, name, token_prefix, token_hash, scopes, expires_at, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, actor.member.id, name, token.slice(0, 12), sha256(token), JSON.stringify(scopes), expiresAt, ctx.now().toISOString()],
+    [id, targetMemberId, name, token.slice(0, 12), sha256(token), JSON.stringify(scopes), expiresAt, ctx.now().toISOString()],
   )
   const row = ctx.db.get<ApiTokenRow>('SELECT * FROM api_tokens WHERE id = ?', [id])!
   return { token, info: tokenDto(row) }
+}
+
+export function createApiToken(
+  ctx: Ctx,
+  actor: Actor,
+  input: { name?: string; scopes?: unknown; expiresInDays?: unknown },
+): { token: string; info: ApiTokenInfo } {
+  return createApiTokenForMember(ctx, actor.member.id, input)
 }
 
 export function revokeApiToken(ctx: Ctx, actor: Actor, id: string): ApiTokenInfo {

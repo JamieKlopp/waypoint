@@ -18,6 +18,16 @@ export type StageKey =
   | 'done'
   | 'sidelined'
 
+export type MemberType = 'human' | 'agent'
+
+export interface AgentMeta {
+  provider?: string | null
+  model?: string | null
+  ownerMemberId?: string | null
+  description?: string | null
+  capabilities?: string[]
+}
+
 export interface Member {
   id: string
   username: string
@@ -31,6 +41,8 @@ export interface Member {
   hasPassword?: boolean
   /** Relative URL of the uploaded profile picture, or null for the initials badge. */
   avatarUrl?: string | null
+  memberType?: MemberType
+  agentMeta?: AgentMeta | null
 }
 
 export type InviteStatus = 'pending' | 'accepted' | 'revoked' | 'expired'

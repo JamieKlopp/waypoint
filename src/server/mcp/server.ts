@@ -6,15 +6,15 @@ import { MCP_TOOLS, errorMessage, toolDescriptors } from './tools'
 
 /**
  * Stateless Model Context Protocol server (JSON-RPC 2.0).
- * Supports protocol versions 2025-06-18, 2025-03-26, and 2024-11-05.
+ * Supports protocol versions 2026-07-28, 2025-06-18, 2025-03-26, and 2024-11-05.
  */
 
-export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
-export const MCP_LATEST_PROTOCOL = '2025-06-18'
+export const MCP_PROTOCOL_VERSIONS = ['2026-07-28', '2025-06-18', '2025-03-26', '2024-11-05']
+export const MCP_LATEST_PROTOCOL = '2026-07-28'
 
 export interface McpCaller {
   actor: Actor
-  /** Scopes of the API token, or null when a normal signed-in session is used (full access). */
+  /** Scopes of the API/OAuth token, or null when a normal signed-in session is used (full access). */
   scopes: ApiScope[] | null
 }
 
@@ -83,7 +83,7 @@ function readResource(ctx: Ctx, caller: McpCaller, uri: unknown) {
   return { contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(data, null, 2) }] }
 }
 
-function callTool(ctx: Ctx, caller: McpCaller, params: Record<string, unknown>) {
+async function callTool(ctx: Ctx, caller: McpCaller, params: Record<string, unknown>) {
   const name = params.name
   if (typeof name !== 'string') throw fail(null, INVALID_PARAMS, 'Tool name is required')
   const tool = MCP_TOOLS.find((t) => t.name === name)
@@ -96,14 +96,15 @@ function callTool(ctx: Ctx, caller: McpCaller, params: Record<string, unknown>) 
     throw fail(null, INVALID_PARAMS, 'arguments must be an object')
   }
   try {
-    return textResult(tool.run(ctx, caller.actor, (rawArgs as Record<string, unknown>) ?? {}))
+    const output = await tool.run(ctx, caller.actor, (rawArgs as Record<string, unknown>) ?? {})
+    return textResult(output)
   } catch (err) {
     return textResult(errorMessage(err), true)
   }
 }
 
 /** Handles one JSON-RPC message. Returns null for notifications (no response). */
-export function handleMcpMessage(ctx: Ctx, caller: McpCaller, message: unknown): JsonRpcResponse | null {
+export async function handleMcpMessage(ctx: Ctx, caller: McpCaller, message: unknown): Promise<JsonRpcResponse | null> {
   if (!message || typeof message !== 'object' || Array.isArray(message)) return fail(null, INVALID_REQUEST, 'Invalid JSON-RPC message')
   const msg = message as { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown }
   const hasId = 'id' in msg && msg.id !== undefined
@@ -123,7 +124,7 @@ export function handleMcpMessage(ctx: Ctx, caller: McpCaller, message: unknown):
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           serverInfo: { name: 'waypoint', title: 'Woodstack', version: ctx.config.version },
           instructions:
-            'Woodstack project boards. Use list_boards and get_board to explore, search_cards to find work, and the write tools to create, update, move, and link cards with Timeline/Gantt dependencies (FS, SS, FF, SF). Write tools need an API token with the write scope.',
+            'Woodstack Human + Agent OS. Use list_boards, get_board, get_critical_path, get_workload, and list_agent_members to inspect work; use baselines, schedule repair, saved views, rules, intake forms, webhooks, and card/dependency write tools to plan and execute. Write tools require the write scope.',
         })
       }
       case 'ping':
@@ -131,7 +132,7 @@ export function handleMcpMessage(ctx: Ctx, caller: McpCaller, message: unknown):
       case 'tools/list':
         return ok(id, { tools: toolDescriptors(caller.scopes) })
       case 'tools/call':
-        return ok(id, callTool(ctx, caller, params))
+        return ok(id, await callTool(ctx, caller, params))
       case 'resources/list':
         return ok(id, listResources(ctx, caller))
       case 'resources/templates/list':
@@ -159,17 +160,18 @@ export function handleMcpMessage(ctx: Ctx, caller: McpCaller, message: unknown):
   }
 }
 
-export function handleMcpPayload(
+export async function handleMcpPayload(
   ctx: Ctx,
   caller: McpCaller,
   payload: unknown,
-): { status: 200 | 202 | 400; body: JsonRpcResponse | JsonRpcResponse[] | null } {
+): Promise<{ status: 200 | 202 | 400; body: JsonRpcResponse | JsonRpcResponse[] | null }> {
   if (Array.isArray(payload)) {
     if (payload.length === 0) return { status: 400, body: fail(null, INVALID_REQUEST, 'Empty batch') }
-    const responses = payload.map((m) => handleMcpMessage(ctx, caller, m)).filter((r): r is JsonRpcResponse => r !== null)
+    const settled = await Promise.all(payload.map((m) => handleMcpMessage(ctx, caller, m)))
+    const responses = settled.filter((r): r is JsonRpcResponse => r !== null)
     return responses.length ? { status: 200, body: responses } : { status: 202, body: null }
   }
-  const response = handleMcpMessage(ctx, caller, payload)
+  const response = await handleMcpMessage(ctx, caller, payload)
   return response ? { status: 200, body: response } : { status: 202, body: null }
 }
 

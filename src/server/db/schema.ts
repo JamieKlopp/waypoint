@@ -733,6 +733,53 @@ const MIGRATIONS: string[] = [
   CREATE INDEX invites_ws ON invites(workspace_id, created_at DESC);
   CREATE INDEX invites_email ON invites(workspace_id, email);
   `,
+  // 23: First-class AI Agent Members + OAuth 2.1 clients, authorization codes, and tokens for MCP
+  `
+  ALTER TABLE members ADD COLUMN member_type TEXT NOT NULL DEFAULT 'human' CHECK (member_type IN ('human', 'agent'));
+  ALTER TABLE members ADD COLUMN agent_meta_json TEXT;
+
+  CREATE TABLE oauth_clients (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    client_id TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    redirect_uris_json TEXT NOT NULL,
+    scopes_json TEXT NOT NULL,
+    member_id TEXT REFERENCES members(id) ON DELETE SET NULL,
+    created_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    revoked_at TEXT
+  );
+  CREATE INDEX oauth_clients_ws ON oauth_clients(workspace_id, created_at DESC);
+
+  CREATE TABLE oauth_auth_codes (
+    code_hash TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    client_id TEXT NOT NULL REFERENCES oauth_clients(client_id) ON DELETE CASCADE,
+    member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    redirect_uri TEXT NOT NULL,
+    scopes_json TEXT NOT NULL,
+    code_challenge TEXT NOT NULL,
+    code_challenge_method TEXT NOT NULL DEFAULT 'S256',
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX oauth_auth_codes_client ON oauth_auth_codes(client_id, expires_at);
+
+  CREATE TABLE oauth_tokens (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    token_hash TEXT NOT NULL UNIQUE,
+    client_id TEXT NOT NULL REFERENCES oauth_clients(client_id) ON DELETE CASCADE,
+    member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    scopes_json TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    revoked_at TEXT
+  );
+  CREATE INDEX oauth_tokens_member ON oauth_tokens(member_id, revoked_at);
+  `,
 ]
 
 /** Migrations (0-based index) that rebuild tables and must run with foreign keys switched off. */

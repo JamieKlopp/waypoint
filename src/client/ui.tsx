@@ -15,7 +15,7 @@ export function Avatar({
   person,
   size = 28,
 }: {
-  person: { initials: string; color: string; displayName: string; avatarUrl?: string | null; username?: string; id?: string }
+  person: { initials: string; color: string; displayName: string; avatarUrl?: string | null; username?: string; id?: string; memberType?: 'human' | 'agent' }
   size?: number
 }) {
   const [failed, setFailed] = useState<string | null>(null)
@@ -57,16 +57,37 @@ export function Avatar({
     }
   }, [person.initials, person.color, person.displayName, person.avatarUrl, person.username, person.id])
 
+  const isAgent = person.memberType === 'agent'
   if (person.avatarUrl && failed !== person.avatarUrl) {
     return (
-      <span ref={ref} className="avatar has-photo" aria-label={person.displayName} style={{ ...style, background: 'var(--line)' }}>
+      <span
+        ref={ref}
+        className={isAgent ? 'avatar has-photo is-agent' : 'avatar has-photo'}
+        aria-label={isAgent ? `${person.displayName} (AI Agent)` : person.displayName}
+        title={isAgent ? `${person.displayName} (AI Agent)` : undefined}
+        style={{ ...style, background: 'var(--line)' }}
+      >
         <img src={asset(person.avatarUrl)} alt="" draggable={false} onError={() => setFailed(person.avatarUrl ?? null)} />
       </span>
     )
   }
   return (
-    <span ref={ref} className="avatar" aria-label={person.displayName} style={style}>
+    <span
+      ref={ref}
+      className={isAgent ? 'avatar is-agent' : 'avatar'}
+      aria-label={isAgent ? `${person.displayName} (AI Agent)` : person.displayName}
+      title={isAgent ? `${person.displayName} (AI Agent)` : undefined}
+      style={style}
+    >
       {person.initials}
+    </span>
+  )
+}
+
+export function AgentBadge() {
+  return (
+    <span className="agent-badge" title="AI Agent">
+      AGENT
     </span>
   )
 }
