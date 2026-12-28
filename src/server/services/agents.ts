@@ -51,6 +51,27 @@ export function normalizeAgentMeta(input: unknown, ctx?: Ctx): AgentMeta | null 
       .map((c) => c.trim().slice(0, 60))
       .slice(0, 20)
   }
+  if (raw.approvalPolicy !== undefined && raw.approvalPolicy !== null) {
+    if (typeof raw.approvalPolicy !== 'object' || Array.isArray(raw.approvalPolicy)) {
+      throw badRequest('approvalPolicy must be an object')
+    }
+    const ap = raw.approvalPolicy as Record<string, unknown>
+    const mode = ap.mode
+    if (mode !== 'inherit' && mode !== 'custom' && mode !== 'all_writes' && mode !== 'trusted') {
+      throw badRequest('approvalPolicy.mode must be inherit, custom, all_writes, or trusted')
+    }
+    const override: NonNullable<AgentMeta['approvalPolicy']> = { mode }
+    if (mode === 'custom' && ap.gates && typeof ap.gates === 'object' && !Array.isArray(ap.gates)) {
+      const g = ap.gates as Record<string, unknown>
+      const cleanGates: NonNullable<NonNullable<AgentMeta['approvalPolicy']>['gates']> = {}
+      if (typeof g.schedule_shift === 'boolean') cleanGates.schedule_shift = g.schedule_shift
+      if (typeof g.move_done_blocked === 'boolean') cleanGates.move_done_blocked = g.move_done_blocked
+      if (typeof g.delete_card === 'boolean') cleanGates.delete_card = g.delete_card
+      if (typeof g.bulk_update === 'boolean') cleanGates.bulk_update = g.bulk_update
+      override.gates = cleanGates
+    }
+    meta.approvalPolicy = override
+  }
   return Object.keys(meta).length ? meta : null
 }
 

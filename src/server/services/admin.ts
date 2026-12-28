@@ -1,5 +1,6 @@
 import type { Ctx } from '../context'
 import { nowIso } from '../context'
+import { recordAudit } from './auditLog'
 import type { Role, MemberStatus } from '../../shared/types'
 import { initialsFor, normalizeUsername } from '../../shared/mentions'
 import { badRequest, conflict, forbidden, notFound } from '../util/errors'
@@ -94,6 +95,17 @@ export function audit(
     'INSERT INTO admin_audit_log (workspace_id, actor_id, actor_name, action, target_id, target_name, summary, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [ctx.workspaceId, actor.member.id, actor.member.display_name, action, target?.id ?? null, target?.name ?? null, summary, JSON.stringify(details), nowIso(ctx)],
   )
+  try {
+    recordAudit(ctx, {
+      actor,
+      boardId: typeof details.boardId === 'string' ? details.boardId : null,
+      actionType: action,
+      summary,
+      after: Object.keys(details).length > 0 ? details : null,
+    })
+  } catch {
+    /* ignore */
+  }
 }
 
 export function listAudit(ctx: Ctx, limit = 100): AuditEntry[] {

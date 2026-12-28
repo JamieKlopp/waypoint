@@ -196,6 +196,9 @@ function connectEvents() {
     }
     if (msg.type === 'board' && msg.boardId && state.snapshot?.board.id === msg.boardId) void state.loadBoard(msg.boardId).catch(() => {})
     if (msg.type === 'board' && msg.cardId && state.card?.id === msg.cardId) void state.loadCard(msg.cardId).catch(() => {})
+    if (msg.type === 'proposals' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('waypoint-proposals', { detail: { boardId: msg.boardId ?? null, cardId: msg.cardId ?? null } }))
+    }
     if (msg.type === 'miro-sync' && msg.boardId && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('waypoint-miro-sync', { detail: { boardId: msg.boardId, status: msg.miroSync ?? null } }))
     }

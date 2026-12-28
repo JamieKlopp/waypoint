@@ -20,6 +20,19 @@ import { addComment } from '../services/comments'
 import { searchCards } from '../services/search'
 import { listMembers, memberDto } from '../services/members'
 import { listAgentMembers } from '../services/agents'
+import {
+  getBoardApprovalPolicy,
+  getProposal,
+  getWorkspaceApprovalPolicy,
+  listProposals,
+  maybeGateCardArchive,
+  maybeGateCardMove,
+  maybeGateCardUpdate,
+  maybeGateCreateDependency,
+  maybeGateDeleteDependency,
+  resolveEffectivePolicyForAgent,
+} from '../services/approvals'
+import { queryAuditLog } from '../services/auditLog'
 import { computeBaselineSlipDays, createBaseline, listBaselines, proposeScheduleRepair } from '../services/baselines'
 import { createSavedView, listSavedViews } from '../services/savedViews'
 import { createBoardRule, listBoardRules, parsePromptToRuleDeterministic } from '../services/rules'
@@ -294,15 +307,22 @@ export const MCP_TOOLS: McpToolDef[] = [
     run: (ctx, actor, args) => {
       const cardId = reqStr(args, 'cardId', 80)
       getCardRow(ctx, cardId)
-      updateCard(ctx, actor, cardId, {
+      const patch = {
         title: optStr(args, 'title', 500),
         description: optStr(args, 'description', 50000),
         startAt: optNullableStr(args, 'startDate', 40),
         dueAt: optNullableStr(args, 'dueDate', 40),
         percentComplete: optInt(args, 'progress'),
         isMilestone: optBool(args, 'isMilestone'),
-      })
+      }
+      const gatedUpdate = maybeGateCardUpdate(ctx, actor, cardId, patch)
+      if (gatedUpdate) return gatedUpdate
       const archived = optBool(args, 'archived')
+      if (archived !== undefined) {
+        const gatedArchive = maybeGateCardArchive(ctx, actor, cardId, archived)
+        if (gatedArchive) return gatedArchive
+      }
+      updateCard(ctx, actor, cardId, patch)
       if (archived !== undefined) setCardArchived(ctx, actor, cardId, archived)
       return getCardDetail(ctx, actor.member, cardId)
     },
@@ -326,6 +346,8 @@ export const MCP_TOOLS: McpToolDef[] = [
       ])!.n
       const position = optInt(args, 'position')
       const index = position === undefined ? count : Math.min(Math.max(position, 0), count)
+      const gated = maybeGateCardMove(ctx, actor, cardId, { listId, index })
+      if (gated) return gated
       return moveCard(ctx, actor, cardId, { listId, index })
     },
   },
@@ -335,7 +357,12 @@ export const MCP_TOOLS: McpToolDef[] = [
     description: 'Archive a card. Archived cards can be restored later.',
     scope: 'write',
     inputSchema: schema({ cardId: str('Card id.') }, ['cardId']),
-    run: (ctx, actor, args) => setCardArchived(ctx, actor, reqStr(args, 'cardId', 80), true),
+    run: (ctx, actor, args) => {
+      const cardId = reqStr(args, 'cardId', 80)
+      const gated = maybeGateCardArchive(ctx, actor, cardId, true)
+      if (gated) return gated
+      return setCardArchived(ctx, actor, cardId, true)
+    },
   },
   {
     name: 'add_comment',
@@ -402,12 +429,15 @@ export const MCP_TOOLS: McpToolDef[] = [
       const depType = optStr(args, 'depType', 10)
       if (depType !== undefined && !['FS', 'SS', 'FF', 'SF'].includes(depType)) throw badRequest('depType must be FS, SS, FF, or SF')
       const board = getCardRow(ctx, predecessorCardId)
-      return createDependency(ctx, actor, board.board_id, {
+      const input = {
         predecessorCardId,
         successorCardId,
         depType: depType as DependencyType | undefined,
         lagDays: optInt(args, 'lagDays'),
-      })
+      }
+      const gated = maybeGateCreateDependency(ctx, actor, board.board_id, input)
+      if (gated) return gated
+      return createDependency(ctx, actor, board.board_id, input)
     },
   },
   {
@@ -424,6 +454,8 @@ export const MCP_TOOLS: McpToolDef[] = [
       if (!row) throw notFound('Dependency')
       const boardId = optStr(args, 'boardId', 80) ?? row.board_id
       if (boardId !== row.board_id) throw badRequest('That dependency is not on this board')
+      const gated = maybeGateDeleteDependency(ctx, actor, boardId, dependencyId)
+      if (gated) return gated
       return deleteDependency(ctx, actor, boardId, dependencyId)
     },
   },
@@ -771,6 +803,84 @@ export const MCP_TOOLS: McpToolDef[] = [
       ['cardId', 'memberId'],
     ),
     run: (ctx, actor, args) => addCardMember(ctx, actor, reqStr(args, 'cardId', 80), reqStr(args, 'memberId', 80)),
+  },
+  {
+    name: 'list_proposals',
+    title: 'List agent approval proposals',
+    description: 'List pending, approved, rejected, or undone agent approval proposals for a board or the calling agent.',
+    scope: 'read',
+    inputSchema: schema({
+      boardId: str('Optional board id to filter proposals.'),
+      status: { type: 'string', enum: ['all', 'pending', 'approved', 'rejected', 'undone', 'expired'], description: 'Filter by status (default all).' },
+      agentMemberId: str('Optional agent member id filter.'),
+      limit: int('Max proposals to return (default 50, max 200).'),
+    }),
+    run: (ctx, actor, args) => {
+      const proposals = listProposals(ctx, actor, {
+        boardId: optStr(args, 'boardId', 80),
+        status: (optStr(args, 'status', 20) as any) ?? 'all',
+        agentMemberId: optStr(args, 'agentMemberId', 80),
+        limit: optInt(args, 'limit') ?? 50,
+      })
+      return {
+        proposals,
+        pendingCount: proposals.filter((p) => p.status === 'pending').length,
+      }
+    },
+  },
+  {
+    name: 'get_proposal',
+    title: 'Get approval proposal status',
+    description: 'Inspect the live status, before/after diff, decision note, and approving/rejecting human of a specific proposal.',
+    scope: 'read',
+    inputSchema: schema({ proposalId: str('Proposal id.') }, ['proposalId']),
+    run: (ctx, actor, args) => ({
+      proposal: getProposal(ctx, actor, reqStr(args, 'proposalId', 80)),
+    }),
+  },
+  {
+    name: 'get_approval_policy',
+    title: 'Get agent approval policy',
+    description: 'Inspect which actions require human approval at the workspace/board level and for the calling agent.',
+    scope: 'read',
+    inputSchema: schema({ boardId: str('Optional board id to inspect board-specific policy.') }),
+    run: (ctx, actor, args) => {
+      const boardId = optStr(args, 'boardId', 80)
+      const workspacePolicy = getWorkspaceApprovalPolicy(ctx)
+      const boardPolicy = boardId ? getBoardApprovalPolicy(ctx, boardId) : null
+      const effectiveForCaller = resolveEffectivePolicyForAgent(ctx, actor.member, boardId)
+      return {
+        workspacePolicy,
+        boardPolicy,
+        callerMemberType: actor.member.member_type ?? 'human',
+        effectiveForCaller,
+      }
+    },
+  },
+  {
+    name: 'list_audit_log',
+    title: 'List audit log entries',
+    description: 'Query the unified workspace or board audit trail (filterable by actorType, memberId, actionType, boardId, and search query).',
+    scope: 'read',
+    inputSchema: schema({
+      boardId: str('Optional board id filter.'),
+      actorType: { type: 'string', enum: ['all', 'human', 'agent', 'system'], description: 'Filter by actor type (default all).' },
+      memberId: str('Optional member or agent id filter (matches actor or approver).'),
+      actionType: str('Optional action type filter (e.g. proposal.approved, card_moved).'),
+      q: str('Optional search query.'),
+      limit: int('Max entries to return (default 50, max 200).'),
+      offset: int('Pagination offset (default 0).'),
+    }),
+    run: (ctx, actor, args) =>
+      queryAuditLog(ctx, actor, {
+        boardId: optStr(args, 'boardId', 80),
+        actorType: (optStr(args, 'actorType', 20) as any) ?? 'all',
+        memberId: optStr(args, 'memberId', 80),
+        actionType: optStr(args, 'actionType', 80),
+        q: optStr(args, 'q', 200),
+        limit: optInt(args, 'limit') ?? 50,
+        offset: optInt(args, 'offset') ?? 0,
+      }),
   },
 ]
 

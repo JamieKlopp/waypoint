@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 
 export interface BusEvent {
-  type: 'board' | 'boards' | 'notification' | 'members' | 'miro-sync' | 'ai_pm_update'
+  type: 'board' | 'boards' | 'notification' | 'members' | 'miro-sync' | 'ai_pm_update' | 'proposals'
   boardId?: string
   cardId?: string
   /** Target member for notification events. */

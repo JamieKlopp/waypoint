@@ -8,6 +8,7 @@ import { Avatar, Dialog, Field, messageOf } from './ui'
 import { PeopleInvitesDialog } from './invites'
 import { BrandingPanel } from './brandingAdmin'
 import { AgentsAdminPanel } from './agentsAdmin'
+import { AuditLogPanel } from './auditLogPanel'
 
 interface BoardAccess { boardId: string; title: string; role: Role; visibility: string; archived: boolean; addedAt: string }
 interface AdminUser {
@@ -183,6 +184,11 @@ export function AdminPage() {
           </div>
           <AgentsAdminPanel users={users} onChanged={() => void refresh()} />
           <BrandingPanel onChanged={() => void refresh()} />
+          <section className="adm-audit-unified">
+            <h2>Audit Log (Humans &amp; AI Agents)</h2>
+            <p className="muted">Inspect every human action, AI agent action, proposal, approval, and rejection across the workspace.</p>
+            <AuditLogPanel members={useStore.getState().session?.members ?? []} boards={boards} />
+          </section>
           <section className="adm-audit">
             <h2>Admin activity</h2>
             {auditLog.length === 0 && <p className="muted">No admin changes yet.</p>}

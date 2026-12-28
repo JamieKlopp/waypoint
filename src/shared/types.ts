@@ -26,6 +26,7 @@ export interface AgentMeta {
   ownerMemberId?: string | null
   description?: string | null
   capabilities?: string[]
+  approvalPolicy?: AgentApprovalOverride | null
 }
 
 export interface Member {
@@ -803,4 +804,110 @@ export interface BoardWebhook {
   createdAt: string
   updatedAt: string
   lastDelivery?: WebhookDelivery | null
+}
+
+// Sprint #4: Agent Approval Gates (Control Plane) & Unified Audit Log
+export type ApprovalGateKey = 'schedule_shift' | 'move_done_blocked' | 'delete_card' | 'bulk_update'
+export type AgentPolicyMode = 'inherit' | 'custom' | 'all_writes' | 'trusted'
+
+export interface ApprovalPolicyGates {
+  schedule_shift: boolean
+  move_done_blocked: boolean
+  delete_card: boolean
+  bulk_update: boolean
+}
+
+export interface AgentApprovalOverride {
+  mode: AgentPolicyMode
+  gates?: Partial<ApprovalPolicyGates>
+}
+
+export interface WorkspaceApprovalPolicy {
+  gates: ApprovalPolicyGates
+  updatedAt: string | null
+  updatedBy: string | null
+}
+
+export interface BoardApprovalPolicy {
+  boardId: string
+  mode: 'inherit' | 'custom'
+  gates: ApprovalPolicyGates
+  effectiveGates: ApprovalPolicyGates
+  updatedAt: string | null
+  updatedBy: string | null
+}
+
+export type ProposalStatus = 'pending' | 'approved' | 'rejected' | 'undone' | 'expired'
+export type ProposalActionType = 'schedule_shift' | 'move_done_blocked' | 'delete_card' | 'bulk_update' | 'agent_write'
+export type ProposalOperation =
+  | 'update_card'
+  | 'move_card'
+  | 'archive_card'
+  | 'delete_card'
+  | 'create_dependency'
+  | 'delete_dependency'
+  | 'replace_predecessors'
+  | 'apply_schedule'
+  | 'bulk_update'
+
+export interface AgentProposal {
+  id: string
+  workspaceId: string
+  boardId: string
+  boardTitle: string | null
+  cardId: string | null
+  cardTitle: string | null
+  agentMemberId: string
+  agentName: string
+  agentUsername: string
+  actionType: ProposalActionType
+  operation: ProposalOperation
+  status: ProposalStatus
+  summary: string
+  payload: Record<string, unknown>
+  before: Record<string, unknown> | null
+  after: Record<string, unknown> | null
+  decidedByMemberId: string | null
+  decidedByName: string | null
+  decidedAt: string | null
+  decisionNote: string | null
+  appliedAt: string | null
+  undoneByMemberId: string | null
+  undoneByName: string | null
+  undoneAt: string | null
+  createdAt: string
+}
+
+export interface PendingApprovalResponse {
+  pending_approval: true
+  proposal_id: string
+  status: 'pending'
+  action_type: ProposalActionType
+  summary: string
+  diff: {
+    before: Record<string, unknown> | null
+    after: Record<string, unknown> | null
+  }
+  message: string
+}
+
+export type AuditActorType = 'human' | 'agent' | 'system'
+
+export interface AuditLogEntry {
+  id: number
+  workspaceId: string
+  actorMemberId: string | null
+  actorType: AuditActorType
+  actorName: string
+  approverMemberId: string | null
+  approverName: string | null
+  boardId: string | null
+  boardTitle: string | null
+  cardId: string | null
+  proposalId: string | null
+  actionType: string
+  summary: string
+  before: Record<string, unknown> | null
+  after: Record<string, unknown> | null
+  createdAt: string
 }

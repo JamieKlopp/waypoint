@@ -21,6 +21,8 @@ import { MiroEmbedSection } from './embedAdmin'
 import { ScheduleView } from './schedule'
 import { TableView } from './table'
 import { RulesDrawer } from './rulesDrawer'
+import { ApprovalsModal } from './approvalsDrawer'
+import { BoardAuditLogModal } from './auditLogPanel'
 import { IntakeFormModal } from './intakeForm'
 import { WorkloadView } from './workload'
 import { WebhooksModal } from './webhooksModal'
@@ -156,6 +158,30 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
   const [rulesOpen, setRulesOpen] = useState(false)
   const [intakeOpen, setIntakeOpen] = useState(false)
   const [webhooksOpen, setWebhooksOpen] = useState(false)
+  const [approvalsOpen, setApprovalsOpen] = useState(false)
+  const [auditLogOpen, setAuditLogOpen] = useState(false)
+  const [pendingProposals, setPendingProposals] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    const fetchPending = () => {
+      api<{ pendingCount: number }>(`api/boards/${encodeURIComponent(boardId)}/proposals?status=pending&limit=50`)
+        .then((res) => {
+          if (alive) setPendingProposals(res.pendingCount ?? 0)
+        })
+        .catch(() => {})
+    }
+    fetchPending()
+    const onProp = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ boardId?: string | null }>).detail
+      if (!detail?.boardId || detail.boardId === boardId) fetchPending()
+    }
+    window.addEventListener('waypoint-proposals', onProp)
+    return () => {
+      alive = false
+      window.removeEventListener('waypoint-proposals', onProp)
+    }
+  }, [boardId])
   const [savedViews, setSavedViews] = useState<SavedView[]>([])
   const [savingView, setSavingView] = useState(false)
   const [newViewName, setNewViewName] = useState('')
@@ -546,6 +572,17 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
           </div>
           <div className="board-tools">
             <MiroSyncButton boardId={board.id} canSync={board.canEdit && !board.archivedAt} />
+            <button
+              type="button"
+              className={pendingProposals > 0 ? 'ghost approvals-btn has-pending' : 'ghost approvals-btn'}
+              onClick={() => setApprovalsOpen(true)}
+            >
+              Approvals
+              {pendingProposals > 0 && <span className="approvals-badge">{pendingProposals}</span>}
+            </button>
+            <button type="button" className="ghost" onClick={() => setAuditLogOpen(true)}>
+              Audit Log
+            </button>
             <button type="button" className="ghost" onClick={() => setRulesOpen(true)}>
               Rules
             </button>
@@ -787,6 +824,24 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
       {rulesOpen && <RulesDrawer boardId={boardId} canEdit={board.canEdit && !board.archivedAt} onClose={() => setRulesOpen(false)} />}
       {intakeOpen && snapshot && <IntakeFormModal boardId={boardId} lists={snapshot.lists} customFields={snapshot.customFields ?? []} onClose={() => setIntakeOpen(false)} />}
       {webhooksOpen && snapshot && <WebhooksModal boardId={boardId} onClose={() => setWebhooksOpen(false)} />}
+      {approvalsOpen && (
+        <ApprovalsModal
+          boardId={boardId}
+          canEdit={board.canEdit && !board.archivedAt}
+          canAdmin={board.canAdmin && !board.archivedAt}
+          onClose={() => setApprovalsOpen(false)}
+          onBoardChanged={() => {
+            void loadBoard(boardId)
+          }}
+        />
+      )}
+      {auditLogOpen && (
+        <BoardAuditLogModal
+          boardId={boardId}
+          members={members}
+          onClose={() => setAuditLogOpen(false)}
+        />
+      )}
     </div>
   )
 

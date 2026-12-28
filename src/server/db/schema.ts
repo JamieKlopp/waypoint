@@ -780,6 +780,68 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX oauth_tokens_member ON oauth_tokens(member_id, revoked_at);
   `,
+  // 24: Agent Approval Gates (Control Plane) + Unified Audit Log
+  `
+  CREATE TABLE approval_policies (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    board_id TEXT REFERENCES boards(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL DEFAULT 'custom' CHECK (mode IN ('inherit', 'custom')),
+    gates_json TEXT NOT NULL,
+    updated_by TEXT REFERENCES members(id) ON DELETE SET NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX approval_policies_ws_default ON approval_policies(workspace_id) WHERE board_id IS NULL;
+  CREATE UNIQUE INDEX approval_policies_board ON approval_policies(workspace_id, board_id) WHERE board_id IS NOT NULL;
+
+  CREATE TABLE agent_proposals (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    card_id TEXT REFERENCES cards(id) ON DELETE SET NULL,
+    agent_member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    action_type TEXT NOT NULL,
+    operation TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'undone', 'expired')),
+    summary TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    before_json TEXT,
+    after_json TEXT,
+    decided_by_member_id TEXT REFERENCES members(id) ON DELETE SET NULL,
+    decided_at TEXT,
+    decision_note TEXT,
+    applied_at TEXT,
+    undone_by_member_id TEXT REFERENCES members(id) ON DELETE SET NULL,
+    undone_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX agent_proposals_board_status ON agent_proposals(board_id, status, created_at DESC);
+  CREATE INDEX agent_proposals_ws_status ON agent_proposals(workspace_id, status, created_at DESC);
+  CREATE INDEX agent_proposals_agent ON agent_proposals(agent_member_id, created_at DESC);
+
+  CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    actor_member_id TEXT REFERENCES members(id) ON DELETE SET NULL,
+    actor_type TEXT NOT NULL DEFAULT 'human' CHECK (actor_type IN ('human', 'agent', 'system')),
+    actor_name TEXT NOT NULL,
+    approver_member_id TEXT REFERENCES members(id) ON DELETE SET NULL,
+    approver_name TEXT,
+    board_id TEXT REFERENCES boards(id) ON DELETE SET NULL,
+    card_id TEXT,
+    proposal_id TEXT REFERENCES agent_proposals(id) ON DELETE SET NULL,
+    action_type TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    before_json TEXT,
+    after_json TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX audit_log_ws_created ON audit_log(workspace_id, id DESC);
+  CREATE INDEX audit_log_board ON audit_log(workspace_id, board_id, id DESC);
+  CREATE INDEX audit_log_actor_type ON audit_log(workspace_id, actor_type, id DESC);
+  CREATE INDEX audit_log_actor_member ON audit_log(workspace_id, actor_member_id, id DESC);
+  CREATE INDEX audit_log_action_type ON audit_log(workspace_id, action_type, id DESC);
+  `,
 ]
 
 /** Migrations (0-based index) that rebuild tables and must run with foreign keys switched off. */

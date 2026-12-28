@@ -166,6 +166,29 @@ import {
 } from '../services/admin'
 import { createAgentMember, listAgentMembers, mintAgentToken, revokeAgentToken, updateAgentMember } from '../services/agents'
 import {
+  applyBulkCardUpdates,
+  approveProposal,
+  getBoardApprovalPolicy,
+  getProposal,
+  getWorkspaceApprovalPolicy,
+  listProposals,
+  maybeGateApplySchedule,
+  maybeGateBulkCardUpdates,
+  maybeGateCardArchive,
+  maybeGateCardDelete,
+  maybeGateCardMove,
+  maybeGateCardUpdate,
+  maybeGateCreateDependency,
+  maybeGateDeleteDependency,
+  maybeGateReplacePredecessors,
+  rejectProposal,
+  setBoardApprovalPolicy,
+  setWorkspaceApprovalPolicy,
+  undoProposal,
+  type BulkCardUpdateItem,
+} from '../services/approvals'
+import { queryAuditLog } from '../services/auditLog'
+import {
   acceptInvite,
   adminPatchMember,
   changeOwnPassword,
@@ -853,6 +876,112 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
     return c.json({ entries: listAudit(ctx, Number.isFinite(limit) ? limit : 100) })
   })
 
+  // ---- Sprint #4: Agent Approval Gates (Control Plane) & Unified Audit Log ----
+  app.get('/api/admin/approval-policy', (c) => {
+    adminActor(c)
+    return c.json({ policy: getWorkspaceApprovalPolicy(ctx) })
+  })
+
+  app.put('/api/admin/approval-policy', async (c) => {
+    const actor = adminActor(c)
+    const body = await readJson(c, 16_000)
+    const gates = (body.gates && typeof body.gates === 'object' ? body.gates : body) as Record<string, unknown>
+    return c.json({ policy: setWorkspaceApprovalPolicy(ctx, actor, gates as any) })
+  })
+
+  app.get('/api/boards/:id/approval-policy', (c) => {
+    const actor = requireActor(c)
+    requireBoardAccess(ctx, actor.member, c.req.param('id'), 'view')
+    return c.json({ policy: getBoardApprovalPolicy(ctx, c.req.param('id')) })
+  })
+
+  app.put('/api/boards/:id/approval-policy', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c, 16_000)
+    const mode = body.mode === 'custom' ? 'custom' : 'inherit'
+    const gates = body.gates && typeof body.gates === 'object' ? (body.gates as Record<string, unknown>) : undefined
+    return c.json({ policy: setBoardApprovalPolicy(ctx, actor, c.req.param('id'), { mode, gates: gates as any }) })
+  })
+
+  app.get('/api/boards/:boardId/proposals', (c) => {
+    const actor = requireActor(c)
+    const status = (c.req.query('status') ?? 'all') as any
+    const agentMemberId = c.req.query('agent_member_id') ?? undefined
+    const limit = Number(c.req.query('limit') ?? 100)
+    const proposals = listProposals(ctx, actor, {
+      boardId: c.req.param('boardId'),
+      status,
+      agentMemberId,
+      limit: Number.isFinite(limit) ? limit : 100,
+    })
+    return c.json({ proposals, pendingCount: proposals.filter((p) => p.status === 'pending').length })
+  })
+
+  app.get('/api/proposals', (c) => {
+    const actor = requireActor(c)
+    const status = (c.req.query('status') ?? 'all') as any
+    const boardId = c.req.query('board_id') ?? undefined
+    const agentMemberId = c.req.query('agent_member_id') ?? undefined
+    const limit = Number(c.req.query('limit') ?? 100)
+    const proposals = listProposals(ctx, actor, {
+      boardId,
+      status,
+      agentMemberId,
+      limit: Number.isFinite(limit) ? limit : 100,
+    })
+    return c.json({ proposals, pendingCount: proposals.filter((p) => p.status === 'pending').length })
+  })
+
+  app.get('/api/proposals/:id', (c) => {
+    const actor = requireActor(c)
+    return c.json({ proposal: getProposal(ctx, actor, c.req.param('id')) })
+  })
+
+  app.post('/api/proposals/:id/approve', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c, 16_000).catch(() => ({} as Record<string, unknown>))
+    const note = strField(body, 'note', 500)
+    const proposal = await approveProposal(ctx, actor, c.req.param('id'), note)
+    return c.json({ proposal })
+  })
+
+  app.post('/api/proposals/:id/reject', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c, 16_000).catch(() => ({} as Record<string, unknown>))
+    const note = strField(body, 'note', 500)
+    const proposal = rejectProposal(ctx, actor, c.req.param('id'), note)
+    return c.json({ proposal })
+  })
+
+  app.post('/api/proposals/:id/undo', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c, 16_000).catch(() => ({} as Record<string, unknown>))
+    const note = strField(body, 'note', 500)
+    const proposal = undoProposal(ctx, actor, c.req.param('id'), note)
+    return c.json({ proposal })
+  })
+
+  app.get('/api/audit-log', (c) => {
+    const actor = requireActor(c)
+    const rawActorType = c.req.query('actor_type')
+    const actorType =
+      rawActorType === 'human' || rawActorType === 'agent' || rawActorType === 'system' || rawActorType === 'all'
+        ? rawActorType
+        : 'all'
+    const limit = Number(c.req.query('limit') ?? 50)
+    const offset = Number(c.req.query('offset') ?? 0)
+    const result = queryAuditLog(ctx, actor, {
+      actorType,
+      memberId: c.req.query('member_id') ?? undefined,
+      actionType: c.req.query('action_type') ?? undefined,
+      boardId: c.req.query('board_id') ?? undefined,
+      q: c.req.query('q') ?? undefined,
+      limit: Number.isFinite(limit) ? limit : 50,
+      offset: Number.isFinite(offset) ? offset : 0,
+    })
+    return c.json(result)
+  })
+
   // ---- Feedback: feature requests and bug reports (migration 8) ----
   app.post('/api/feedback', async (c) => {
     const actor = requireActor(c)
@@ -1413,27 +1542,30 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
   app.patch('/api/cards/:id', async (c) => {
     const actor = requireActor(c)
     const body = await readJson(c)
-    const updated = updateCard(ctx, actor, c.req.param('id'), {
-        title: strField(body, 'title', 500),
-        description: strField(body, 'description', 50000),
-        dueAt: nullableStr(body, 'dueAt', 40),
-        dueComplete: boolField(body, 'dueComplete'),
-        startAt: nullableStr(body, 'startAt', 40),
-        miroUrl: nullableStr(body, 'miroUrl', 2000),
-        coverAttachmentId: nullableStr(body, 'coverAttachmentId', 80),
-        coverSize: strField(body, 'coverSize', 20) === 'compact' ? 'compact' : strField(body, 'coverSize', 20) === 'banner' ? 'banner' : undefined,
-        coverColor: nullableStr(body, 'coverColor', 20),
-        parentCardId: nullableStr(body, 'parentCardId', 80),
-        percentComplete: intField(body, 'percentComplete'),
-        isMilestone: boolField(body, 'isMilestone'),
-        timelineOrder:
-          body.timelineOrder === null
-            ? null
-            : typeof body.timelineOrder === 'number' && Number.isFinite(body.timelineOrder)
-              ? body.timelineOrder
-              : undefined,
-        autoSchedule: boolField(body, 'autoSchedule'),
-      })
+    const patch = {
+      title: strField(body, 'title', 500),
+      description: strField(body, 'description', 50000),
+      dueAt: nullableStr(body, 'dueAt', 40),
+      dueComplete: boolField(body, 'dueComplete'),
+      startAt: nullableStr(body, 'startAt', 40),
+      miroUrl: nullableStr(body, 'miroUrl', 2000),
+      coverAttachmentId: nullableStr(body, 'coverAttachmentId', 80),
+      coverSize: (strField(body, 'coverSize', 20) === 'compact' ? 'compact' : strField(body, 'coverSize', 20) === 'banner' ? 'banner' : undefined) as 'compact' | 'banner' | undefined,
+      coverColor: nullableStr(body, 'coverColor', 20),
+      parentCardId: nullableStr(body, 'parentCardId', 80),
+      percentComplete: intField(body, 'percentComplete'),
+      isMilestone: boolField(body, 'isMilestone'),
+      timelineOrder:
+        body.timelineOrder === null
+          ? null
+          : typeof body.timelineOrder === 'number' && Number.isFinite(body.timelineOrder)
+            ? body.timelineOrder
+            : undefined,
+      autoSchedule: boolField(body, 'autoSchedule'),
+    }
+    const gated = maybeGateCardUpdate(ctx, actor, c.req.param('id'), patch)
+    if (gated) return c.json(gated, 202)
+    const updated = updateCard(ctx, actor, c.req.param('id'), patch)
     scheduleMiroSyncFromActivity(ctx, boardIdForCard(ctx, c.req.param('id')), 'card updated')
     return c.json(updated)
   })
@@ -1465,17 +1597,22 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
   app.post('/api/boards/:id/dependencies', async (c) => {
     const actor = requireActor(c)
     const body = await readJson(c)
-    const res = createDependency(ctx, actor, c.req.param('id'), {
+    const input = {
       predecessorCardId: strField(body, 'predecessorCardId', 80) ?? '',
       successorCardId: strField(body, 'successorCardId', 80) ?? '',
       depType: strField(body, 'depType', 10) as 'FS' | 'SS' | 'FF' | 'SF' | undefined,
       lagDays: intField(body, 'lagDays'),
       autoSchedule: boolField(body, 'autoSchedule'),
-    })
+    }
+    const gated = maybeGateCreateDependency(ctx, actor, c.req.param('id'), input)
+    if (gated) return c.json(gated, 202)
+    const res = createDependency(ctx, actor, c.req.param('id'), input)
     return c.json(res, 201)
   })
   app.delete('/api/boards/:id/dependencies/:depId', (c) => {
     const actor = requireActor(c)
+    const gated = maybeGateDeleteDependency(ctx, actor, c.req.param('id'), c.req.param('depId'))
+    if (gated) return c.json(gated, 202)
     return c.json(deleteDependency(ctx, actor, c.req.param('id'), c.req.param('depId')))
   })
   app.put('/api/cards/:id/predecessors', async (c) => {
@@ -1490,12 +1627,10 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
         lagDays: intField(obj, 'lagDays'),
       }
     })
-    return c.json(
-      replaceCardPredecessors(ctx, actor, c.req.param('id'), {
-        predecessors,
-        autoSchedule: boolField(body, 'autoSchedule'),
-      }),
-    )
+    const input = { predecessors, autoSchedule: boolField(body, 'autoSchedule') }
+    const gated = maybeGateReplacePredecessors(ctx, actor, c.req.param('id'), input)
+    if (gated) return c.json(gated, 202)
+    return c.json(replaceCardPredecessors(ctx, actor, c.req.param('id'), input))
   })
   app.post('/api/cards/:id/move', async (c) => {
     const actor = requireActor(c)
@@ -1503,6 +1638,8 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
     const listId = strField(body, 'listId', 80)
     const index = intField(body, 'index')
     if (!listId || index === undefined || index < 0) throw badRequest('Choose a list and a position')
+    const gated = maybeGateCardMove(ctx, actor, c.req.param('id'), { listId, index })
+    if (gated) return c.json(gated, 202)
     const card = moveCard(ctx, actor, c.req.param('id'), { listId, index })
     await pushCardStatus(ctx, actor, card.id)
     scheduleMiroSyncFromActivity(ctx, boardIdForCard(ctx, c.req.param('id')), 'card moved')
@@ -1527,6 +1664,8 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
   })
   app.post('/api/cards/:id/archive', (c) => {
     const actor = requireActor(c)
+    const gated = maybeGateCardArchive(ctx, actor, c.req.param('id'), true)
+    if (gated) return c.json(gated, 202)
     const card = setCardArchived(ctx, actor, c.req.param('id'), true)
     scheduleMiroSyncFromActivity(ctx, boardIdForCard(ctx, c.req.param('id')), 'card archived')
     return c.json(card)
@@ -1548,6 +1687,8 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
   })
   app.delete('/api/cards/:id', async (c) => {
     const actor = requireActor(c)
+    const gated = maybeGateCardDelete(ctx, actor, c.req.param('id'))
+    if (gated) return c.json(gated, 202)
     await deleteCard(ctx, actor, c.req.param('id'))
     return c.json({ ok: true })
   })
@@ -1939,7 +2080,17 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
     const actor = requireActor(c)
     const body = await readJson(c)
     const changes = Array.isArray(body.changes) ? body.changes : []
+    const gated = maybeGateApplySchedule(ctx, actor, c.req.param('id'), changes)
+    if (gated) return c.json(gated, 202)
     return c.json(applyScheduleChanges(ctx, actor, c.req.param('id'), changes))
+  })
+  app.post('/api/boards/:id/cards/bulk', async (c) => {
+    const actor = requireActor(c)
+    const body = await readJson(c, 256_000)
+    const updates = Array.isArray(body.updates) ? (body.updates as BulkCardUpdateItem[]) : []
+    const gated = maybeGateBulkCardUpdates(ctx, actor, c.req.param('id'), updates)
+    if (gated) return c.json(gated, 202)
+    return c.json(applyBulkCardUpdates(ctx, actor, c.req.param('id'), updates))
   })
 
   // Plain-English Automations ("Prompt-to-Rule")

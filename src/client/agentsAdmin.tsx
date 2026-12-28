@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Member, Role } from '../shared/types'
+import type { AgentPolicyMode, ApprovalPolicyGates, Member, Role, WorkspaceApprovalPolicy } from '../shared/types'
+import { GATE_LABELS } from './approvalsDrawer'
 import { api } from './api'
 import { ago } from './format'
 import { AgentBadge, Avatar, Field, messageOf } from './ui'
@@ -52,11 +53,23 @@ export function AgentsAdminPanel({
   const [ownerMemberId, setOwnerMemberId] = useState('')
   const [mintInitial, setMintInitial] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [policyMode, setPolicyMode] = useState<AgentPolicyMode>('inherit')
+  const [wsGates, setWsGates] = useState<ApprovalPolicyGates>({
+    schedule_shift: true,
+    move_done_blocked: true,
+    delete_card: true,
+    bulk_update: true,
+  })
+  const [savingPolicy, setSavingPolicy] = useState(false)
 
   const load = useCallback(async () => {
     try {
-      const res = await api<{ agents: AgentMemberView[] }>('api/admin/agents')
+      const [res, polRes] = await Promise.all([
+        api<{ agents: AgentMemberView[] }>('api/admin/agents'),
+        api<{ policy: WorkspaceApprovalPolicy }>('api/admin/approval-policy').catch(() => null),
+      ])
       setAgents(res.agents)
+      if (polRes?.policy?.gates) setWsGates(polRes.policy.gates)
       setError('')
     } catch (err) {
       setError(messageOf(err))
@@ -84,6 +97,7 @@ export function AgentsAdminPanel({
             ...(provider.trim() ? { provider: provider.trim() } : {}),
             ...(model.trim() ? { model: model.trim() } : {}),
             ...(ownerMemberId ? { ownerMemberId } : {}),
+            approvalPolicy: { mode: policyMode },
           },
           mintToken: mintInitial,
           tokenScopes: role === 'viewer' || role === 'observer' ? ['read'] : ['read', 'write'],
@@ -98,6 +112,7 @@ export function AgentsAdminPanel({
       setModel('')
       setRole('member')
       setOwnerMemberId('')
+      setPolicyMode('inherit')
       setCreating(false)
       setNotice(`Created AI agent ${res.agent.member.displayName}.`)
       await load()
@@ -176,6 +191,47 @@ export function AgentsAdminPanel({
     }
   }
 
+  async function handleSaveWorkspaceGates() {
+    setSavingPolicy(true)
+    setError('')
+    setNotice('')
+    try {
+      const res = await api<{ policy: WorkspaceApprovalPolicy }>('api/admin/approval-policy', {
+        method: 'PUT',
+        body: JSON.stringify({ gates: wsGates }),
+      })
+      setWsGates(res.policy.gates)
+      setNotice('Saved workspace agent approval gates.')
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setSavingPolicy(false)
+    }
+  }
+
+  async function handleAgentPolicyChange(item: AgentMemberView, nextMode: AgentPolicyMode) {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await api(`api/admin/agents/${item.member.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          agentMeta: {
+            ...(item.member.agentMeta ?? {}),
+            approvalPolicy: { mode: nextMode },
+          },
+        }),
+      })
+      setNotice(`Updated approval policy for ${item.member.displayName}.`)
+      await load()
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="adm-agents">
       <div className="adm-agents-head">
@@ -227,6 +283,13 @@ export function AgentsAdminPanel({
             <Field label="Model (optional)">
               <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="e.g. claude-sonnet-4, gpt-5, grok-4" />
             </Field>
+            <Field label="Approval policy">
+              <select value={policyMode} onChange={(e) => setPolicyMode(e.target.value as AgentPolicyMode)}>
+                <option value="inherit">Inherit workspace / board policy</option>
+                <option value="all_writes">Require approval for all writes</option>
+                <option value="trusted">Trusted (no approval gates)</option>
+              </select>
+            </Field>
             <Field label="Human owner (optional)">
               <select value={ownerMemberId} onChange={(e) => setOwnerMemberId(e.target.value)}>
                 <option value="">No specific owner</option>
@@ -249,6 +312,33 @@ export function AgentsAdminPanel({
           </div>
         </div>
       )}
+
+      <div className="approvals-policy-box adm-ws-gates">
+        <div className="approvals-policy-head">
+          <strong>Workspace Agent Approval Gates</strong>
+          <span className="muted">High-impact actions by AI agents pause for human approval</span>
+        </div>
+        <div className="gate-grid">
+          {GATE_LABELS.map((g) => (
+            <label key={g.key} className="gate-check">
+              <input
+                type="checkbox"
+                checked={wsGates[g.key]}
+                onChange={(e) => setWsGates((prev) => ({ ...prev, [g.key]: e.target.checked }))}
+              />
+              <span>
+                <strong>{g.title}</strong>
+                <small className="muted">{g.hint}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="approvals-policy-actions">
+          <button type="button" className="btn primary" disabled={savingPolicy} onClick={() => void handleSaveWorkspaceGates()}>
+            {savingPolicy ? 'Saving…' : 'Save Workspace Gates'}
+          </button>
+        </div>
+      </div>
 
       {loading ? (
         <p className="muted">Loading AI agents…</p>
@@ -281,6 +371,19 @@ export function AgentsAdminPanel({
                     </div>
                   </div>
                   <div className="adm-agent-actions">
+                    <select
+                      aria-label={`Approval policy for ${item.member.displayName}`}
+                      value={item.member.agentMeta?.approvalPolicy?.mode ?? 'inherit'}
+                      disabled={busy}
+                      onChange={(e) => void handleAgentPolicyChange(item, e.target.value as AgentPolicyMode)}
+                    >
+                      <option value="inherit">Inherit gates</option>
+                      <option value="all_writes">Gate all writes</option>
+                      <option value="trusted">Trusted (no gates)</option>
+                      {item.member.agentMeta?.approvalPolicy?.mode === 'custom' && (
+                        <option value="custom">Custom gates</option>
+                      )}
+                    </select>
                     {isActive && (
                       <button
                         type="button"
