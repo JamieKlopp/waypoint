@@ -5727,3 +5727,137 @@ html.native-app input, html.native-app textarea, html.native-app select { font-s
   justify-content: space-between;
   gap: 10px;
 }
+
+/* Public Intake Form: opaque modal surface, inline checkbox rows, helper text */
+/* The settings dialog now uses the shared .dialog surface (opaque var(--card), themed via --th-modal). */
+.intake-intro {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.intake-help {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.intake-check-block,
+.intake-link-block {
+  display: grid;
+  gap: 4px;
+}
+.intake-check-block .intake-help {
+  padding-left: 24px;
+}
+.field-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.field-check > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.field input[type="checkbox"],
+.field-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  flex: 0 0 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.intake-link-block .field-label {
+  display: block;
+}
+.intake-link-row {
+  flex-wrap: wrap;
+}
+.intake-link-row input {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.intake-open-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+.intake-fieldset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px 10px;
+  margin: 0;
+}
+.intake-fieldset legend {
+  font-size: 13px;
+  font-weight: var(--fw-medium);
+  color: var(--ink-soft);
+  padding: 0 4px;
+}
+.intake-regen-note {
+  text-align: left;
+}
+.intake-card {
+  background: var(--card, #ffffff);
+  color: var(--ink, #18181b);
+  border: 1px solid var(--line, #e4e4e7);
+}
+.intake-lead {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.intake-success {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+/* Undefined design tokens (--surface, --border, --muted) made these backgrounds and borders
+   fall back to transparent / none. Point them at the themed tokens. */
+.table-rollup-foot td {
+  color: var(--ink-soft);
+  border-top-color: var(--line);
+  background: color-mix(in srgb, var(--card) 88%, var(--ink) 4%);
+}
+.saved-view-pill,
+.rule-row,
+.repair-option-card,
+.my-work-row,
+.ai-pm-undo-banner {
+  border-color: var(--line);
+}
+.saved-view-pill,
+.my-work-row,
+.ai-pm-undo-banner {
+  background: var(--card);
+}
+.saved-view-del {
+  color: var(--ink-soft);
+}
+.rule-preview-box,
+.ai-pm-preview-card {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--accent) 6%, var(--card));
+}
+.workload-wrap,
+.wl-assignee-cell,
+.wl-cell-drawer,
+.adm-agents {
+  background: var(--card);
+}
+.intake-link-row input {
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: inherit;
+  border-radius: var(--radius);
+  padding: 8px 10px;
+}
