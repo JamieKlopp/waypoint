@@ -319,7 +319,9 @@ export function createApp(ctx: Ctx, opts: { oidcFetch?: FetchLike } = {}) {
       throw new HttpError(401, 'unauthenticated', 'That password is not right')
     }
     const rawEmail = typeof body.email === 'string' ? body.email.trim().slice(0, 200) : ''
-    const rawUser = typeof body.user === 'string' ? body.user.slice(0, 200) : ''
+    // The "Name or email" field arrives as `user`; accept `name` / `identifier` aliases too.
+    const alias = [body.user, body.name, body.identifier].find((v) => typeof v === 'string' && v.trim())
+    const rawUser = typeof alias === 'string' ? alias.slice(0, 200) : ''
     const rawMemberId = typeof body.memberId === 'string' ? body.memberId.trim().slice(0, 80) : ''
     let member = null
     if (rawMemberId) {

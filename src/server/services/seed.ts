@@ -1,14 +1,61 @@
 import type { Ctx } from '../context'
+import { envGet } from '../config'
+import { hashPassword } from '../auth'
 import { sketchBmp } from '../util/bmp'
 import { addFile, addLink } from './attachments'
 import { addBoardMember, createBoard, setStar } from './boards'
 import { createCard, updateCard } from './cards'
 import { createCheckItem, createChecklist, updateCheckItem } from './checklists'
 import { addComment } from './comments'
-import { createMember } from './members'
+import { createMember, setMemberPassword, uniqueDefaultHandle } from './members'
 import { runDueJob } from './notifications'
 import { createDependency } from './timeline'
 import type { Actor, MemberRow } from './rows'
+
+
+export interface SeedAdmin {
+  displayName: string
+  email: string | null
+  password: string | null
+  /** True when WOODSTACK_ADMIN_NAME and/or WOODSTACK_ADMIN_EMAIL named the admin. */
+  custom: boolean
+}
+
+const SEED_EMAIL_RE = /^[^\s@<>(),;"]+@[^\s@<>(),;"]+\.[^\s@<>(),;"]{2,}$/
+const DEMO_USERNAMES = new Set(['riley', 'sam', 'quinn'])
+
+/** "jane.doe" -> "Jane Doe", "jdoe" -> "Jdoe", "mary_jane-watson+pm" -> "Mary Jane Watson". */
+export function displayNameFromEmail(email: string): string {
+  const local = email.split('@')[0].split('+')[0]
+  const words = local
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+  return words.join(' ') || 'Admin'
+}
+
+/**
+ * Workspace admin for a fresh (empty) workspace. WOODSTACK_ADMIN_NAME / WOODSTACK_ADMIN_EMAIL
+ * (legacy WAYPOINT_* fallbacks, read through envGet) let a provisioned tenant make the signup
+ * customer the admin. With neither set, the sample admin stays "Avery Chen" exactly as before.
+ * Only used when the members table is empty; existing workspaces are never changed.
+ */
+export function resolveSeedAdmin(env: NodeJS.ProcessEnv = process.env): SeedAdmin {
+  const rawName = (envGet(env, 'ADMIN_NAME') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
+  const rawEmail = (envGet(env, 'ADMIN_EMAIL') ?? '').trim().toLowerCase()
+  const email = rawEmail && rawEmail.length <= 200 && SEED_EMAIL_RE.test(rawEmail) ? rawEmail : null
+  if (rawEmail && !email) console.warn('WOODSTACK_ADMIN_EMAIL is not a valid email address; ignoring it for the seeded admin.')
+  if (!rawName && !email) {
+    return { displayName: 'Avery Chen', email: null, password: null, custom: false }
+  }
+  const rawPassword = envGet(env, 'ADMIN_PASSWORD') ?? ''
+  let password: string | null = null
+  if (rawPassword) {
+    if (rawPassword.length >= 8) password = rawPassword
+    else console.warn('WOODSTACK_ADMIN_PASSWORD is shorter than 8 characters; the seeded admin keeps the workspace password.')
+  }
+  return { displayName: rawName || displayNameFromEmail(email!), email, password, custom: true }
+}
 
 /**
  * Generic demo workspace: a "Product Launch Demo" board with Kanban lists, dated tasks,
@@ -18,7 +65,17 @@ export async function seedSample(ctx: Ctx): Promise<string> {
   const existing = ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM members WHERE workspace_id = ?', [ctx.workspaceId])!.n
   if (existing > 0) return 'Workspace already has people; sample boards were left untouched.'
 
-  const avery = createMember(ctx, { displayName: 'Avery Chen', username: 'avery', role: 'admin' })
+  const admin = resolveSeedAdmin()
+  let avery: MemberRow
+  if (admin.custom) {
+    // Keep the demo teammates' fixed @riley / @sam / @quinn handles free.
+    let username = uniqueDefaultHandle(ctx, admin.displayName)
+    while (DEMO_USERNAMES.has(username)) username += '1'
+    avery = createMember(ctx, { displayName: admin.displayName, username, email: admin.email, role: 'admin' })
+    if (admin.password) setMemberPassword(ctx, avery.id, hashPassword(admin.password))
+  } else {
+    avery = createMember(ctx, { displayName: 'Avery Chen', username: 'avery', role: 'admin' })
+  }
   const riley = createMember(ctx, { displayName: 'Riley Okonkwo', username: 'riley' })
   const sam = createMember(ctx, { displayName: 'Sam Patel', username: 'sam' })
   const quinn = createMember(ctx, { displayName: 'Quinn Alvarez', username: 'quinn' })
@@ -108,7 +165,7 @@ export async function seedSample(ctx: Ctx): Promise<string> {
   createCard(ctx, as(quinn), teamLists.Done, { title: 'Renew the team software licenses' })
 
   runDueJob(ctx)
-  return 'Sample workspace created: Avery Chen, Riley Okonkwo, Sam Patel, and Quinn Alvarez.'
+  return `Sample workspace created: ${avery.display_name}, Riley Okonkwo, Sam Patel, and Quinn Alvarez.`
 }
 
 function listIds(ctx: Ctx, boardId: string): Record<string, string> {
