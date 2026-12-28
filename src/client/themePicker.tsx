@@ -1,6 +1,71 @@
 import { BOARD_THEME_KEYS, BOARD_THEMES, boardTheme } from '../shared/palette'
 import type { CustomTheme, ThemeTokens } from '../shared/customTheme'
 
+/** Header/top bar tone for each built-in theme, so the mini preview shows the theme's header color too. */
+const THEME_HEADER: Record<string, string> = {
+  default: '#111318',
+  cobalt: '#0b1f4d',
+  coral: '#5a1a12',
+  terracotta: '#3b4432',
+  cedar: '#3a2618',
+  coastal: '#1d3f49',
+  lavender: '#332c4d',
+  midnight: '#080d1a',
+  forest: '#07110c',
+}
+
+/**
+ * Mini board preview for one theme choice: a header bar in the theme's top bar color with an accent dot,
+ * the board canvas, two lists, and small cards. Colors come from the theme itself, so dark themes look dark.
+ */
+function ThemeMiniPreview({
+  bg,
+  header,
+  list,
+  card,
+  accent,
+  empty = false,
+}: {
+  bg: string
+  header: string
+  list: string
+  card: string
+  accent: string
+  empty?: boolean
+}) {
+  return (
+    <span className={empty ? 'theme-preview empty' : 'theme-preview'} aria-hidden="true" style={{ background: bg }}>
+      <span className="theme-preview-bar" style={{ background: header }}>
+        <span className="theme-preview-dot" style={{ background: accent }} />
+        <span className="theme-preview-line" />
+      </span>
+      <span className="theme-preview-lists">
+        <span className="theme-preview-list" style={{ background: list }}>
+          <span className="theme-preview-card" style={{ background: card }} />
+          <span className="theme-preview-card short" style={{ background: card }} />
+        </span>
+        <span className="theme-preview-list" style={{ background: list }}>
+          <span className="theme-preview-card" style={{ background: card }} />
+        </span>
+        <span className="theme-preview-list" style={{ background: list }}>
+          <span className="theme-preview-card short" style={{ background: card }} />
+        </span>
+      </span>
+    </span>
+  )
+}
+
+/** Checkmark badge shown on the selected theme. */
+function ThemeCheck() {
+  return (
+    <span className="theme-choice-check" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="11" height="11" focusable="false">
+        <path d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  )
+}
+
 /**
  * Visual theme picker: each choice shows the theme name, its mood, and a four-swatch preview
  * (board background, list, card, accent). Saved custom themes appear alongside the built-in ones.
@@ -60,13 +125,18 @@ export function ThemePicker({
                 if (!on) onPick(key)
               }}
             >
-              <span className="theme-preview" aria-hidden="true" style={{ background: info.preview.bg }}>
-                <span style={{ background: info.preview.list }} />
-                <span style={{ background: info.preview.card }} />
-                <span className="theme-preview-accent" style={{ background: info.preview.accent }} />
+              <ThemeMiniPreview
+                bg={info.preview.bg}
+                header={THEME_HEADER[key] ?? '#111318'}
+                list={info.preview.list}
+                card={info.preview.card}
+                accent={info.preview.accent}
+              />
+              <span className="theme-choice-text">
+                <span className="theme-choice-name">{info.name}</span>
+                <span className="theme-choice-mood">{info.mood}</span>
               </span>
-              <span className="theme-choice-name">{info.name}</span>
-              <span className="theme-choice-mood">{info.mood}</span>
+              {on && <ThemeCheck />}
             </button>
           )
         })}
@@ -83,7 +153,7 @@ export function ThemePicker({
               type="button"
               role="radio"
               aria-checked={on}
-              className={on ? 'theme-choice on' : 'theme-choice'}
+              className={(on ? 'theme-choice on' : 'theme-choice') + (t ? '' : ' theme-choice-empty')}
               disabled={disabled}
               data-theme-choice="thumbnail"
               title={hint}
@@ -91,17 +161,19 @@ export function ThemePicker({
                 if (!on) onPick('thumbnail')
               }}
             >
-              <span
-                className="theme-preview"
-                aria-hidden="true"
-                style={{ background: t ? t.bg : '#ececec', border: t ? undefined : '1px dashed #a6a7aa' }}
-              >
-                <span style={{ background: t ? t.list : '#dcdcdc' }} />
-                <span style={{ background: t ? t.card : '#f7f7f7' }} />
-                <span className="theme-preview-accent" style={{ background: t ? t.accent : '#a6a7aa' }} />
+              <ThemeMiniPreview
+                bg={t ? t.bg : '#ececec'}
+                header={t ? t.topbar : '#c9cacc'}
+                list={t ? t.list : '#dcdcdc'}
+                card={t ? t.card : '#f7f7f7'}
+                accent={t ? t.accent : '#a6a7aa'}
+                empty={!t}
+              />
+              <span className="theme-choice-text">
+                <span className="theme-choice-name">Match thumbnail</span>
+                <span className="theme-choice-mood">{t ? 'From board thumbnail' : 'No uploaded thumbnail yet'}</span>
               </span>
-              <span className="theme-choice-name">Match thumbnail</span>
-              <span className="theme-choice-mood">{t ? 'From board thumbnail' : 'No uploaded thumbnail yet'}</span>
+              {on && <ThemeCheck />}
             </button>
           )
         })()}
@@ -121,13 +193,12 @@ export function ThemePicker({
                   if (!on) onPick(theme.key)
                 }}
               >
-                <span className="theme-preview" aria-hidden="true" style={{ background: t.bg }}>
-                  <span style={{ background: t.list }} />
-                  <span style={{ background: t.card }} />
-                  <span className="theme-preview-accent" style={{ background: t.accent }} />
+                <ThemeMiniPreview bg={t.bg} header={t.topbar} list={t.list} card={t.card} accent={t.accent} />
+                <span className="theme-choice-text">
+                  <span className="theme-choice-name">{theme.name}</span>
+                  <span className="theme-choice-mood">Custom theme</span>
                 </span>
-                <span className="theme-choice-name">{theme.name}</span>
-                <span className="theme-choice-mood">Custom theme</span>
+                {on && <ThemeCheck />}
               </button>
               {(onEdit || onDelete) && (
                 <div className="theme-choice-actions">
