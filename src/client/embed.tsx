@@ -65,6 +65,11 @@ export function EmbedApp({ boardId, token }: { boardId: string; token: string })
     document.title = data ? `${brandTitle()} · ${data.snapshot.board.title}` : brandTitle()
   }, [data])
 
+  // Called on every render, including before the embed data loads, so the hook order stays stable.
+  useRootCustomTheme(
+    data ? resolveBoardTheme(data.snapshot.board.theme, data.snapshot.customThemes, data.snapshot.board.thumbnailThemeTokens, data.snapshot.board.backgroundThemeTokens) : null,
+  )
+
   if (!data) {
     return (
       <div className="embed-page">
@@ -77,7 +82,6 @@ export function EmbedApp({ boardId, token }: { boardId: string; token: string })
   const bg = snapshot.board.background
     const customTheme = resolveBoardTheme(snapshot.board.theme, snapshot.customThemes, snapshot.board.thumbnailThemeTokens, snapshot.board.backgroundThemeTokens)
   const themeKey = boardThemeAttr(snapshot.board.theme, customTheme, boardTheme(snapshot.board.theme))
-  useRootCustomTheme(customTheme)
   const fallback = themeFallbackCanvas(snapshot.board.theme)
   const canvas = bg.color ?? (fallback && !bg.imageUrl ? fallback : null)
   const style: Record<string, string> = { '--board': boardHex(snapshot.board.color) }

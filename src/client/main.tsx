@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './app'
+import { ErrorBoundary } from './errorBoundary'
 import { EmbedApp, embedRouteMatch } from './embed'
 import { AvatarHoverLayer } from './avatarHover'
 import { loadBrandingClient } from './brandingClient'
@@ -19,8 +20,10 @@ void prepareNativeShell()
   .finally(() => {
     createRoot(root).render(
       <StrictMode>
+        <ErrorBoundary>
         {embedBoardId ? <EmbedApp boardId={embedBoardId} token={embedToken} /> : <App />}
         <AvatarHoverLayer />
+        </ErrorBoundary>
       </StrictMode>,
     )
   })

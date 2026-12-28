@@ -31,8 +31,17 @@ import { NOTIFICATIONS_OPEN_EVENT, badgeText } from './notificationBubbles'
 import { ServerConnectScreen, ServerSwitchLink, forgetServer, useServerUrl } from './serverConnect'
 import { isNativeApp } from './serverUrl'
 import { AiConnectorsDialog } from './aiConnectors'
+import { ErrorBoundary } from './errorBoundary'
 
 export function App() {
+  return (
+    <ErrorBoundary>
+      <AppRoutes />
+    </ErrorBoundary>
+  )
+}
+
+function AppRoutes() {
   const route = useRoute()
   const status = useStore((s) => s.status)
   const error = useStore((s) => s.error)

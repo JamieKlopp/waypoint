@@ -5583,3 +5583,8 @@ html.native-app input, html.native-app textarea, html.native-app select { font-s
 @media (max-width: 520px) {
   .theme-picker .theme-choices { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
 }
+
+/* Top-level error boundary recovery screen */
+.error-boundary-card { display: grid; gap: 14px; }
+.error-boundary-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; }
+.error-boundary-actions .error-boundary-link { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 8px; text-decoration: none; color: inherit; }

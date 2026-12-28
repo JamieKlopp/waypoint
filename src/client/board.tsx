@@ -259,6 +259,20 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
 
   onKeyRef.current = () => {}
 
+  // Hooks must run on every render, including while the board is still loading or failed to
+  // load, so these sit above the early returns below (otherwise React throws error #310).
+  const redirectedBoards = useRef<Set<string>>(new Set())
+  const loadedBoard = current?.board
+  const loadedBoardId = loadedBoard?.id
+  const loadedDefaultView = loadedBoard?.defaultView
+  useEffect(() => {
+    if (!loadedBoardId) return
+    if (view === 'board' && loadedDefaultView && loadedDefaultView !== 'board' && !redirectedBoards.current.has(loadedBoardId)) {
+      redirectedBoards.current.add(loadedBoardId)
+      go(boardPath(loadedBoardId, '/' + loadedDefaultView))
+    }
+  }, [loadedBoardId, loadedDefaultView, view])
+
   if (error) {
     return (
       <div className="empty">
@@ -486,14 +500,7 @@ export function BoardPage({ boardId, view, cardId }: { boardId: string; view: Bo
     }
     }
 
-  const redirectedBoards = useRef<Set<string>>(new Set())
   const preset = viewPresetLabels(board.viewPreset)
-  useEffect(() => {
-    if (view === 'board' && board.defaultView && board.defaultView !== 'board' && !redirectedBoards.current.has(board.id)) {
-      redirectedBoards.current.add(board.id)
-      go(boardPath(board.id, '/' + board.defaultView))
-    }
-  }, [board.id, board.defaultView, view])
   const draggingCard = drag?.kind === 'card' ? current.cards.find((card) => card.id === drag.id) : null
   const miro = parseMiroUrl(board.miroUrl)
   const queryCard = new URLSearchParams(location.search).get('card')
